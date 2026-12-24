@@ -1,0 +1,9 @@
+node_modules
+dist
+dist-test
+dist-ssr
+*.local
+.vite
+
+# 由 scripts/gen-model-data.mjs 从 spec/ 与 docs/ 生成
+src/generated/

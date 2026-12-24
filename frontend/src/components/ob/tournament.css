@@ -1,0 +1,88 @@
+.ob-board,.ob-duel {
+  --accent: #00746b;
+  --muted: #526a78;
+  --divider: #e2e9ec;
+  color:#142b33;
+  font-variant-numeric:tabular-nums;
+  line-height:1.35;
+}
+.dark :is(.ob-board,.ob-duel) {
+  --accent:#75d9bf;
+  --muted:var(--muted-foreground);
+  --divider:var(--line);
+  color:var(--foreground);
+}
+.ob-board {
+  width:min(1160px,94%);
+  margin:auto;
+  padding:32px 0 56px;
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:start;
+  gap:24px;
+  scroll-margin-top:76px;
+}
+.ob-board>p,.ob-stop:not(.ob-illustrated) {grid-column:1/-1}
+.ob-stop {background:var(--card);border-radius:16px;overflow:hidden;box-shadow:0 1px 3px #10273012}
+.ob-cover {width:100%;aspect-ratio:3;object-fit:cover}
+.ob-event-link,.ob-duel {display:block}
+.ob-event-link:focus-visible,.ob-duel:focus-visible {outline:2px solid var(--accent);outline-offset:-3px}
+.ob-event-link:hover,.ob-event-name svg,.ob-win .ob-points,.ob-slot {color:var(--accent)}
+.ob-event-name,.ob-duel-label,.ob-duel-body,.ob-side,.ob-faces {display:flex;align-items:center;gap:12px}
+.ob-event-name {position:relative;padding:16px 24px;min-height:64px}
+.ob-event-name svg {flex:none}
+.ob-logo {width:84px;height:88px;object-fit:contain;flex:none;border-radius:12px;background:white;box-shadow:0 1px 5px #18322716}
+.ob-illustrated .ob-logo {margin:-48px 4px 0 0}
+.ob-event-name h2 {flex:1;font-size:24px;font-weight:600;letter-spacing:-.7px;line-height:1.2;text-wrap:balance;overflow-wrap:anywhere}
+.ob-event-name time,.ob-duel-label time {white-space:nowrap;color:var(--muted)}
+.ob-duel {margin:0 24px;border-top:1px solid var(--divider);padding:16px 0 20px}
+.ob-duel:hover {background:color-mix(in srgb,var(--accent) 5%,transparent)}
+.ob-duel-label {justify-content:space-between;color:var(--muted);font-size:15px;margin-bottom:10px}
+.ob-duel-body {min-width:0}
+.ob-teams,.ob-names {flex:1;min-width:0;overflow-wrap:anywhere}
+.ob-side {font-size:18px;min-height:40px}
+.ob-side+.ob-side {margin-top:8px}
+.ob-win,.ob-slot {font-weight:600}
+.ob-points {font-size:21px;min-width:24px;text-align:center}
+.ob-slot {font-size:18px;text-align:right;white-space:nowrap}
+.ob-slot small {display:block;color:var(--muted);font-size:12px;font-weight:400}
+.ob-faces {flex:none;justify-content:center;width:76px;gap:0}
+.ob-faces img {width:40px;height:40px;border-radius:50%;background:#e9eff1;object-fit:cover;object-position:center 20%}
+.ob-faces img+img {margin-left:-4px;box-shadow:0 0 0 2px var(--card)}
+@media(min-width:1001px){
+  .ob-names span {display:inline-block;max-width:100%;white-space:pre-wrap}
+  .ob-names span+span::before {content:' / ';color:#799095;font-weight:400}
+  .ob-stop:not(.ob-illustrated) .ob-duel {display:grid;grid-template-columns:200px 1fr;align-items:center;padding:14px 0;gap:24px}
+  .ob-stop:not(.ob-illustrated) .ob-duel-label {margin:0;align-items:start;flex-direction:column;gap:4px}
+  .ob-stop:not(.ob-illustrated) .ob-side {min-height:24px}
+  .ob-stop:not(.ob-illustrated) .ob-side+.ob-side {margin-top:5px}
+}
+@media(max-width:1000px){
+  .ob-board {width:100%;max-width:600px;grid-template-columns:minmax(0,1fr);padding:16px;gap:16px}
+  .ob-stop {border-radius:12px}
+  .ob-cover {aspect-ratio:3.3}
+  .ob-event-name {gap:6px;min-height:60px;padding:12px 16px}
+  .ob-event-name h2 {font-size:19px;letter-spacing:-.5px}
+  .ob-event-name svg {width:14px}
+  .ob-event-name time,.ob-duel-label {font-size:14px}
+  .ob-logo {width:64px;height:68px;border-radius:10px}
+  .ob-illustrated .ob-logo {margin:-32px 2px 0 0}
+  .ob-duel {margin:0 16px;padding:12px 0 16px}
+  .ob-duel-label {margin-bottom:8px}
+  .ob-duel-body,.ob-side {gap:8px}
+  .ob-side {font-size:16px;min-height:32px}
+  .ob-side+.ob-side {margin-top:12px}
+  .ob-names span {display:block}
+  .ob-faces {width:54px}
+  .ob-faces img {width:30px;height:30px}
+  .ob-faces img+img {margin-left:-6px}
+  .ob-slot {font-size:16px}
+  .ob-points {font-size:18px;min-width:16px}
+}
+@media(max-width:374px){
+  .ob-board {padding:12px}
+  .ob-side {font-size:15px}
+  .ob-event-name h2 {font-size:18px}
+  .ob-logo {width:56px;height:60px}
+  .ob-illustrated .ob-logo {margin-top:-24px}
+}

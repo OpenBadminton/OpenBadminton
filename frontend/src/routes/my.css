@@ -1,0 +1,483 @@
+.my-shell {
+  width: min(94%, 1160px);
+  margin: 0 auto;
+  padding: 20px 0;
+  font-size: 15px;
+  --green: #006951;
+  --wash: #e3f3ed;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.dark .my-shell {
+  --green: #7fe2c7;
+  --wash: #153b33;
+}
+.my-shell :is(h1, h2, b) {
+  font-weight: 620;
+  letter-spacing: -0.02em;
+}
+.my-shell h1 {
+  font-size: clamp(24px, 3vw, 32px);
+  line-height: 1.2;
+}
+.my-shell h2 {
+  font-size: 19px;
+  line-height: 1.35;
+}
+.my-shell p,
+.my-shell small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.my-shell small {
+  font-size: 12px;
+}
+.my-shell p {
+  margin: 8px 0;
+}
+.my-shell [role="alert"],
+.my-warn {
+  padding: 12px 16px;
+  border-left: 3px solid #d58621;
+  background: var(--card);
+}
+.my-card {
+  background: var(--card);
+  padding: clamp(16px, 2vw, 26px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  min-width: 0;
+}
+.my-shell button,
+.my-shell nav a,
+.my-edge,
+.my-shell label:has([type="checkbox"]) {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 13px;
+  border-radius: 10px;
+  min-height: 40px;
+  line-height: 1.3;
+  font-size: 14px;
+  font-weight: 520;
+}
+.my-shell button {
+  background: var(--soft);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.my-shell button:not(:disabled):hover,
+.my-shell button[aria-pressed="true"],
+.my-shell [aria-current="page"] {
+  background: var(--wash);
+  color: var(--green);
+}
+.my-shell :is(button, a, input, textarea):focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.my-shell button:disabled {
+  opacity: 0.53;
+  cursor: default;
+}
+.my-shell button.my-primary {
+  background: #006951;
+  color: white;
+  font-weight: 610;
+  padding: 12px 17px;
+}
+.my-shell button.my-primary:not(:disabled):hover {
+  background: #005342;
+  color: white;
+}
+.my-login {
+  max-width: 430px;
+  margin: clamp(12px, 8vh, 100px) auto;
+  padding: clamp(21px, 4vw, 36px);
+  box-shadow: 0 12px 40px #142b2208;
+}
+.my-login h1 {
+  margin-top: 26px;
+}
+.my-login button {
+  width: 100%;
+  margin-top: 15px;
+}
+.my-login small {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 24px;
+}
+.my-shell label {
+  display: block;
+  font-size: 14px;
+  margin: 16px 0 6px;
+  font-weight: 530;
+}
+.my-shell label:has([type="checkbox"]) {
+  cursor: pointer;
+  padding: 4px 0;
+  font-size: 13px;
+  min-height: 28px;
+  margin: 4px 0;
+  justify-content: start;
+}
+.my-shell input[type="checkbox"] {
+  accent-color: var(--green);
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.my-shell :is(input[type="email"], input[name="code"], textarea) {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 12px;
+  font-size: 16px;
+  font-weight: 400;
+  background: var(--background);
+}
+.my-shell input[name="code"] {
+  letter-spacing: 0.35em;
+}
+.my-line,
+.my-upload,
+.my-actions,
+.my-stats,
+.my-shell nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.my-shell nav {
+  gap: 3px;
+}
+.my-accent,
+.my-shell nav a[aria-current],
+.my-shell .my-note b,
+.my-shell .my-stats b {
+  color: var(--green);
+}
+.my-top {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 20px;
+}
+.my-top button,
+.my-entry button,
+.my-note button {
+  background: transparent;
+}
+.my-intro {
+  padding: 10px 0 18px;
+}
+.my-intro a {
+  margin: 16px 0;
+}
+.my-stats {
+  max-width: 650px;
+  margin: 20px 0 12px;
+  align-items: start;
+}
+.my-stats div {
+  flex: 1;
+  border-left: 2px solid var(--line);
+  padding-left: 13px;
+}
+.my-stats b {
+  font-size: 30px;
+}
+.my-upload {
+  margin: 6px 0 26px;
+  background: linear-gradient(108deg, var(--card) 50%, var(--wash));
+  gap: 18px;
+}
+.my-upload button {
+  flex-shrink: 0;
+}
+.my-entry {
+  border-bottom: 1px solid var(--line);
+  padding: 9px 0;
+}
+.my-entry button:first-child,
+.my-note button:first-child {
+  text-align: left;
+  min-width: 0;
+  flex: 1;
+  justify-content: space-between;
+  padding-left: 6px;
+}
+.my-entry small {
+  margin-top: 6px;
+}
+.my-file {
+  justify-content: start;
+  margin-bottom: 14px;
+}
+.my-file h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+}
+.my-file button {
+  flex-shrink: 0;
+}
+.my-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(310px, 32%);
+  gap: 24px;
+  align-items: start;
+}
+.my-grid section {
+  min-width: 0;
+}
+.my-picture {
+  background: #111;
+  border-radius: 16px;
+  overflow: hidden;
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: auto;
+}
+.my-picture video {
+  display: block;
+  max-height: 62svh;
+  width: 100%;
+  object-fit: contain;
+}
+.my-picture canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.my-score {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  border-radius: 8px;
+  background: #081611d9;
+  color: white;
+  padding: 5px 10px;
+  font-weight: 630;
+  font-size: 15px;
+  pointer-events: none;
+}
+.my-score small {
+  color: #d6e9de;
+  font-weight: 400;
+  font-size: 10px;
+}
+.my-status {
+  margin: 15px 0 10px;
+  font-size: 13px;
+}
+.my-track {
+  height: 34px;
+  position: relative;
+  border-radius: 5px;
+  background: var(--soft);
+  margin-bottom: 4px;
+}
+.my-track div {
+  background: var(--wash);
+  height: 100%;
+  border-radius: 5px;
+}
+.my-track button {
+  position: absolute;
+  top: 3px;
+  padding: 0;
+  height: 28px;
+  min-height: 0;
+  border: 1px solid var(--card);
+  background: #769389;
+  border-radius: 4px;
+}
+.my-track button[data-winner="A"] {
+  background: #148967;
+}
+.my-track button[data-winner="B"] {
+  background: #4379bf;
+}
+.my-track button[aria-pressed="true"] {
+  outline: 2px solid var(--foreground);
+  outline-offset: -2px;
+}
+.my-track button[aria-pressed="true"]:not([data-winner]),
+.my-track button:not(:disabled):hover {
+  background: #57877c;
+}
+.my-track em,
+.my-track i {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: var(--foreground);
+  pointer-events: none;
+}
+.my-track i {
+  top: 0;
+  height: 8px;
+  width: 8px;
+  background: #ffbf48;
+  border-radius: 100%;
+  transform: translateX(-50%);
+}
+.my-layers {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin-top: 13px;
+}
+.my-layers button {
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 1px;
+  font-size: 13px;
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.my-layers button[aria-pressed="true"] {
+  border-color: var(--green);
+}
+.my-layers small {
+  font-size: 11px;
+}
+.my-actions,
+.my-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: start;
+  margin: 12px 0 0;
+}
+.my-actions button,
+.my-chips button {
+  font-size: 13px;
+  padding: 8px 10px;
+}
+.my-chips {
+  max-height: 145px;
+  overflow-y: auto;
+}
+.my-edit {
+  margin: 16px 0 8px;
+}
+.my-edge {
+  padding: 0;
+  justify-content: start;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.my-edge button {
+  padding: 4px;
+  min-width: 34px;
+  font-size: 17px;
+}
+.my-edge b {
+  min-width: 55px;
+  font-size: 13px;
+}
+.my-edge + .my-edge {
+  margin-left: 8px;
+}
+.my-grid aside form {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.my-note {
+  border-bottom: 1px solid var(--line);
+  padding: 5px 0;
+}
+.my-note button:first-child,
+.my-prompt {
+  display: block;
+  line-height: 1.6;
+}
+.my-note b {
+  display: block;
+  font-size: 12px;
+}
+.my-shell .my-prompt {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 13px;
+  margin-top: 20px;
+  background: var(--wash);
+  color: var(--green);
+}
+.my-prompt small {
+  margin-top: 5px;
+}
+@media (max-width: 860px) {
+  .my-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .my-grid aside {
+    margin-top: 0;
+  }
+  .my-picture video {
+    max-height: 53svh;
+  }
+}
+@media (max-width: 600px) {
+  .my-shell {
+    padding: 12px 0;
+  }
+  .my-top {
+    margin-bottom: 12px;
+  }
+  .my-top button,
+  .my-shell nav a {
+    font-size: 13px;
+    padding: 7px;
+  }
+  .my-upload {
+    display: grid;
+    gap: 10px;
+  }
+  .my-layers {
+    gap: 3px;
+  }
+  .my-layers button {
+    font-size: 12px;
+  }
+  .my-layers small {
+    font-size: 10px;
+  }
+  .my-score {
+    top: 6px;
+    left: 6px;
+    font-size: 12px;
+  }
+  .my-edge + .my-edge {
+    margin-left: 0;
+  }
+  .my-grid aside {
+    grid-row: 2;
+  }
+  .my-edit {
+    padding: 12px;
+  }
+  .my-file {
+    margin-bottom: 10px;
+  }
+  .my-shell .my-played {
+    margin-top: 10px;
+  }
+}

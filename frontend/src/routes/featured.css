@@ -1,0 +1,196 @@
+.my-home {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 48px);
+}
+.my-bio,
+.my-feature,
+.my-identity > div,
+.my-home span {
+  min-width: 0;
+}
+.my-identity,
+.my-home-actions,
+.my-shell .my-private,
+.my-caption,
+.my-rename {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.my-identity {
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.my-badge {
+  display: grid;
+  place-items: center;
+  flex: 0 0 64px;
+  height: 64px;
+  border-radius: 16px;
+  background: #006951;
+  color: white;
+  border: 4px double #ffffff70;
+  font-size: 28px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.my-shell .my-motto {
+  white-space: pre-wrap;
+  font-size: 17px;
+  color: inherit;
+  margin-bottom: 16px;
+}
+.my-shell .my-private {
+  margin: 12px 0 20px;
+  align-items: baseline;
+  font-size: 12px;
+}
+.my-private svg,
+.my-caption b,
+.my-choices b {
+  flex-shrink: 0;
+  color: var(--green);
+}
+.my-bio .my-stats {
+  margin: 12px 0;
+}
+.my-home-actions,
+.my-rename,
+.my-feature .my-line {
+  flex-wrap: wrap;
+}
+.my-profile-form input,
+.my-rename input {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 400;
+  padding: 12px;
+}
+.my-profile-form input {
+  margin-top: 6px;
+}
+.my-profile-form .my-home-actions {
+  margin-top: 12px;
+}
+.my-entry:has(.my-rename) > button {
+  display: none;
+}
+.my-rename {
+  width: 100%;
+}
+.my-rename input {
+  flex: 1 1 240px;
+}
+.my-feature {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-self: stretch;
+}
+.my-feature .my-line button {
+  padding: 8px 12px;
+}
+.my-home-empty {
+  display: grid;
+  flex: 1;
+  justify-items: center;
+  align-content: center;
+  text-align: center;
+  padding: 20px 12px;
+  gap: 8px;
+  background: var(--soft);
+  border-radius: 12px;
+}
+.my-home-empty svg {
+  width: min(68%, 216px);
+  color: var(--green);
+}
+.my-shell .my-home-empty p {
+  max-width: 36ch;
+  text-wrap: balance;
+  font-size: 14px;
+}
+.my-choices {
+  display: grid;
+  gap: 8px;
+  max-height: 380px;
+  overflow-y: auto;
+  padding: 4px;
+}
+.my-choices button,
+.my-caption {
+  text-align: start;
+  align-items: baseline;
+  justify-content: start;
+  gap: 12px;
+  line-height: 1.5;
+}
+.my-choices button {
+  padding: 12px;
+}
+.my-feature small {
+  margin-top: 4px;
+}
+.my-loop {
+  position: relative;
+  margin-block: auto;
+}
+.my-loop video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  background: #101614;
+  border-radius: 12px;
+}
+.my-loop button {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  background: #081611db;
+  color: white;
+  min-height: 44px;
+}
+.my-loop p[role="alert"] {
+  position: absolute;
+  inset: 0 0 auto;
+}
+@media (max-width: 800px) {
+  .my-home {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .my-shell .my-private {
+    margin-bottom: 12px;
+  }
+  .my-bio .my-stats b {
+    font-size: 24px;
+  }
+  .my-bio .my-stats div {
+    padding-left: 8px;
+  }
+  .my-home-empty {
+    padding: 12px;
+  }
+  .my-home-empty svg {
+    width: 136px;
+  }
+  .my-shell .my-home button,
+  .my-entry button {
+    min-height: 44px;
+  }
+  .my-feature .my-line button {
+    padding-inline: 8px;
+  }
+  .my-loop button {
+    bottom: 8px;
+    left: 8px;
+  }
+}

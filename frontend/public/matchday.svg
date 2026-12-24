@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" fill="none">
+<defs>
+ <linearGradient id="court" x2="1" y2=".4"><stop stop-color="#063c38"/><stop offset=".68" stop-color="#096251"/><stop offset="1" stop-color="#119775"/></linearGradient>
+ <pattern id="strings" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(15)"><path d="M0 6V0H6" stroke="#d1fff3" stroke-width="1.3"/></pattern>
+ <pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#e5ffa6"/></pattern>
+ <linearGradient id="sun" x2="0.15" y2="1"><stop stop-color="#ffb14d"/><stop offset="1" stop-color="#f04c3d"/></linearGradient>
+</defs>
+<path fill="url(#court)" d="M0 0h1000v500H0z"/>
+<path d="M357 500 900 0h100L612 500M540 500 1000 32M470 500 982 0M789 500l211-289M407 431 1000 360M338 498l662-82" stroke="#77ddac" stroke-width="2" opacity=".48"/>
+<path d="m530 500 470-168v168Z" fill="#0a3c3d"/><path d="m640 500 360-119v119Z" fill="url(#dots)" opacity=".5"/>
+<circle cx="765" cy="232" r="183" fill="url(#sun)"/><circle cx="765" cy="232" r="196" stroke="#fabd64" stroke-width="1.5" stroke-dasharray="2 6"/>
+<path d="M418 409Q722 430 1027 69M467 420Q825 361 1010 60" stroke="#e2fc99" stroke-width="2" opacity=".75"/>
+<path d="M557 275Q692 38 975 21Q721 48 557 275" fill="#ffedb5" opacity=".63"/>
+<!-- Shuttle and the sweep of its flight -->
+<g transform="translate(626 82) rotate(-23)"><path d="M-35-17-6-6V6L-35 17Q-42 14-39 10Q-45 6-40 2Q-46-3-40-7Q-44-14-35-17" fill="#fffde5"/><path d="M-35-12-9-4M-37-6-9-2M-38 0H-9M-37 6-9 2M-35 12-9 4" stroke="#68a795" stroke-width="1.6"/><path d="M-8-6H0A6 6 0 0 1 0 6H-8" fill="#ffffed"/><path d="M-7-6V6" stroke="#051e29" stroke-width="3"/></g>
+<!-- Airborne player reaching back for an overhead smash -->
+<g transform="translate(2 -4)">
+<g transform="rotate(36 855 112)"><path d="M855 95V198" stroke="#071f2d" stroke-width="5"/><path d="M855 105V169" stroke="#effbd6" stroke-width="2"/><ellipse cx="855" cy="67" rx="27" ry="38" fill="url(#strings)" stroke="#071f2d" stroke-width="6"/><ellipse cx="855" cy="67" rx="29" ry="40" stroke="#daff8e" stroke-width="2.5"/></g>
+<path fill="#071f2d" d="M776 207Q808 183 859 177L804 166L799 152L810 145L825 149L831 155L883 161Q909 172 888 190L806 233Z"/>
+<path fill="#cc6240" d="m807 151 13 2 6 7 55 7-9 4-57-8-10-6Z"/>
+<path d="m736 194-42-7-48-50-15-12-1-12 6 9 7 2 1-15 4 2 2 13 6-6 3 4-2 13 47 31 47 3Z" fill="#071f2d"/>
+<path d="m653 137 51 29 40 3-12 8-35-4Z" fill="#f5a261"/>
+<path fill="#061f2b" d="m767 190-2-16-11-2-8-10-5 1 1-11-4-12 3-14 15-10 21 2 14 11 2 15-10 17 4 23Z"/>
+<path fill="#feae70" d="m740 141 24-8-5 9-8 4-4 8-4-2Z"/><path d="M738 138q-9-7-4-17l7 6 2-14 7 6 9-9 6 5q30-4 29 27l-13-9-18-5Z" fill="#061f2b"/>
+<path d="M738 137q26-12 54 1l-1 6q-22-13-52-2Z" fill="#f3ffae"/>
+<path d="M733 167 757 169Q766 187 786 175L811 181 839 208 812 231 802 223Q782 248 760 282L693 258Q720 229 721 205L704 202 709 166Z" fill="#f3ffdd"/>
+<path d="m704 202 7-36 32 2-12 15-8 22Zm81-26 23 4 31 28-26 23-17-25Z" fill="#d3f260"/>
+<path fill="#16b78a" d="M704 252Q767 233 788 188L802 218 760 284 693 260Zm33-81 12 17-26 46 1-29Z"/>
+<path fill="#08293a" d="m692 251 66 19 19-19-12 29 21 26-35 33-34-28-57 21-20-42Z"/>
+<path fill="#257074" d="m694 259-45 33 13 30 2-26 48-31Zm61 15 24 30-22 23 9-21Z"/>
+<path d="M647 298 607 311Q595 313 591 331L574 414 595 419 621 346 665 327Z" fill="#061f2b"/>
+<path d="m644 300-35 14q-13 4-12 17l-3 28 15-32 39-9Z" fill="#d47b50"/>
+<path d="M768 320 808 374Q816 387 839 389L914 397 919 376 839 358 783 305Z" fill="#061f2b"/>
+<path d="m781 310 53 53 51 10-44-15-56-56Z" fill="#ffd28c"/>
+<path d="m872 365 40 9-1 23-45-7Zm-288 15 21 5-10 33-24-2Z" fill="#e3eee1"/>
+<path d="m569 405 29 8-3 19-59 9-7-6 6-8 23-10Zm336-32 18-7 12 10 5 49-7 9-12-10-5-19-15-9Z" fill="#deff7e"/>
+<path d="m531 439 65-11m337 4-4-59" stroke="#092635" stroke-width="5"/>
+</g></svg>

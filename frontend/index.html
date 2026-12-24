@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Explore badminton scores, tournaments, draws, player records and venues. Open data available via JSON and llms.txt."
+    />
+    <meta name="theme-color" content="#f7f6f2" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="OpenBadminton · Open badminton data" />
+    <meta
+      property="og:description"
+      content="Explore badminton results, draws, player records and venues."
+    />
+    <meta name="twitter:card" content="summary" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="alternate" type="text/markdown" href="/llms.txt" title="llms.txt" />
+    <link rel="service-desc" type="application/json" href="/api" />
+    <link rel="describedby" type="application/schema+json" href="/api/schema" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Dataset",
+        "name": "OpenBadminton Open badminton data",
+        "description": "Public badminton records and schemas for matches, editions, draws, players and venues.",
+        "keywords": ["badminton", "tournaments", "sports data", "BWF"],
+        "temporalCoverage": "2006/2025",
+        "isAccessibleForFree": true,
+        "distribution": [
+          { "@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": "/api/schema" },
+          { "@type": "DataDownload", "encodingFormat": "text/markdown", "contentUrl": "/llms.txt" }
+        ]
+      }
+    </script>
+    <script>
+      try {
+        var dark = localStorage.getItem("ob-theme") === "dark"
+        if (dark) {
+          document.documentElement.classList.add("dark")
+          document.documentElement.style.colorScheme = "dark"
+        }
+        var meta = document.querySelector('meta[name="theme-color"]')
+        if (meta) meta.setAttribute("content", dark ? "#131312" : "#f7f6f2")
+      } catch (e) {}
+    </script>
+    <title>OpenBadminton · Open badminton data</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
