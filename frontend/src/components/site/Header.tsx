@@ -1,27 +1,53 @@
-import { useState, type FormEvent } from "react"
-import { Link, useLocation, useNavigate } from "react-router"
+import { useEffect, useRef, useState, type FormEvent } from "react"
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router"
 import { ChartNoAxesColumn, Search, UserRound } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { currentLocale, t } from "@/lib/messages"
 import { BrandMark } from "./BrandMark"
 
-function HeaderSearch() {
+function HeaderSearch({ results }: { results: boolean }) {
   const navigate = useNavigate()
-  const [q, setQ] = useState("")
+  const [params, setParams] = useSearchParams()
+  const query = results ? params.get("q") ?? "" : ""
+  const input = useRef<HTMLInputElement>(null)
+  const [draft, setDraft] = useState(query)
+  const [composing, setComposing] = useState(false)
+  // Keep the same DOM input during navigation. History and suggestions own the committed term.
+  useEffect(() => {
+    // A pause after a space in a full name must not join the next word to it.
+    setDraft(value => results && value.trim() === query ? value : query)
+  }, [results, query])
+  useEffect(() => {
+    if (results) input.current?.focus({ preventScroll: true })
+  }, [results])
+  useEffect(() => {
+    const next = draft.trim()
+    if (!results || composing || next === query) return
+    const timer = window.setTimeout(() => {
+      setParams(next ? { q: next } : {}, { replace: true })
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [draft, query, results, composing, setParams])
+
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    navigate(q.trim() ? `/search?q=${encodeURIComponent(q.trim())}` : "/search")
-    setQ("")
+    if (composing) return
+    const next = draft.trim()
+    setDraft(next)
+    navigate(next ? `/search?q=${encodeURIComponent(next)}` : "/search", { replace: results })
   }
   return (
-    <form onSubmit={submit} role="search" className="relative w-full">
-      <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+    <form onSubmit={submit} role="search" className={cn("site-search", !results && "max-lg:hidden")}>
+      <Search size={16} strokeWidth={1.6} aria-hidden />
       <input
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
+        ref={input}
+        type="search"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onCompositionStart={() => setComposing(true)}
+        onCompositionEnd={() => setComposing(false)}
         placeholder={t("cards.query")}
         aria-label={t("nav.query")}
-        className="h-11 w-full rounded-xl bg-soft pl-9 pr-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:ring-1 focus:ring-brand"
       />
     </form>
   )
@@ -30,6 +56,7 @@ function HeaderSearch() {
 export default function Header() {
   const { pathname } = useLocation()
   const landing = pathname === "/"
+  const results = /^\/search\/?$/i.test(pathname)
   const isMy = pathname === "/my" || pathname.startsWith("/my/")
   const sections = [
     { to: "/data", label: t("nav.data"), icon: ChartNoAxesColumn, active: !landing && !isMy },
@@ -37,23 +64,20 @@ export default function Header() {
   ]
 
   return (
-    <header className={cn("sticky top-0 z-50 border-b border-line bg-card", landing && "landing-header")}>
-      <div className="mx-auto flex h-[60px] w-[94%] max-w-[1160px] items-center gap-4 md:h-16 lg:gap-8">
+    <header className="site-header sticky top-0 z-50">
+      <div className="site-width flex flex-wrap items-center gap-x-4 lg:gap-x-12">
         <Link to="/" className="flex h-[60px] shrink-0 items-center gap-2" aria-label={t("nav.home")}>
           <BrandMark className="size-7 lg:size-9" />
-          <span className="text-[19px] font-semibold tracking-tight lg:text-[21px]">OpenBadminton</span>
+          <span className="text-[19px] font-semibold tracking-[-.04em] lg:text-[23px]">OpenBadminton</span>
         </Link>
 
-        <nav aria-label={t("nav.main")} className="flex shrink-0 items-center max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:h-[calc(60px+env(safe-area-inset-bottom))] max-md:border-t max-md:border-line max-md:bg-card max-md:pb-[env(safe-area-inset-bottom)] md:h-full md:gap-2">
+        <nav aria-label={t("nav.main")} className="flex shrink-0 items-center max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:h-[calc(60px+env(safe-area-inset-bottom))] max-md:pb-[env(safe-area-inset-bottom)] md:h-full md:gap-2">
           {sections.map(({ to, label, icon: Icon, active }) => (
             <Link
               key={to}
               to={to}
               aria-current={active ? "location" : undefined}
-              className={cn(
-                "flex h-full flex-1 items-center justify-center gap-2 px-3 text-[15px] font-medium transition-colors md:min-w-16 md:border-b-2",
-                active ? "border-current text-[#006951] dark:text-emerald-300" : "border-transparent text-muted-foreground hover:text-foreground",
-              )}
+              className="flex h-full flex-1 items-center justify-center gap-2 border-b-2 border-transparent px-3 font-medium md:min-w-16 lg:text-lg"
             >
               <Icon aria-hidden="true" className="size-5 md:hidden" />
               {label}
@@ -61,20 +85,16 @@ export default function Header() {
           ))}
         </nav>
 
-        <div className="ml-auto min-w-0">
-          {pathname !== "/search" && (
-            <div className="hidden w-64 max-w-full lg:block xl:w-72">
-              <HeaderSearch />
-            </div>
-          )}
+        <HeaderSearch results={results} />
+        {!results && (
           <Link
             to="/search"
             aria-label={t("nav.search")}
-            className="grid size-11 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-soft hover:text-foreground lg:hidden"
+            className="ml-auto grid size-11 place-items-center rounded-lg lg:hidden"
           >
             <Search className="size-4" />
           </Link>
-        </div>
+        )}
       </div>
     </header>
   )

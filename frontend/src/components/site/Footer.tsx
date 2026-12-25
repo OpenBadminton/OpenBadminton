@@ -40,7 +40,7 @@ function ThemeToggle() {
 export default function Footer() {
   return (
     <footer className="mt-12 border-t border-line">
-      <div className="mx-auto flex w-[94%] max-w-[1160px] items-center justify-between gap-2 py-3 text-sm text-muted-foreground">
+      <div className="site-width flex items-center justify-between gap-2 py-3 text-sm text-muted-foreground">
         <Link to="/about#license" title={ui("licensing")} className="transition-colors hover:text-foreground hover:underline">
           © {copyrightYear} OpenBadminton
         </Link>

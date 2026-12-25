@@ -1,19 +1,11 @@
-.landing, .landing-header {
-  --lime: #dcff69;
-  --edge: 6vw;
+.landing {
+  --edge: calc((100% - var(--site-width)) / 2);
+  --ring: var(--lime);
   --rule: 1px solid #ffffff38;
   color: #f7faf7;
-  font-family: "Helvetica Neue", Arial, sans-serif;
-  background: linear-gradient(105deg, #051813, #0b2521 60%, #071610);
+  background: var(--masthead);
 }
-.landing-header { border: 0; }
-.landing-header > div { width: 88%; max-width: none; height: 88px; gap: 48px; border-bottom: var(--rule); }
-.landing-header > div > a span { font-size: 23px; letter-spacing: -.04em; }
-.landing-header nav a { font-size: 17px; color: inherit; }
-.landing-header nav a:hover, .landing-actions a + a:hover { color: var(--lime); }
-.landing-header form :is(input, svg) { background: transparent; color: #d8e4df; font-size: 15px; }
-.landing-header form input::placeholder { color: inherit; }
-.landing-header form input:focus { outline: 1px solid var(--lime); }
+.landing-actions a + a:hover { color: var(--lime); }
 .landing-stage { position: relative; isolation: isolate; }
 .landing figure img {
   position: absolute;
@@ -50,7 +42,7 @@
 }
 .landing-actions { margin-top: 36px; gap: 32px; font-size: 17px; font-weight: 500; }
 .landing-actions a { min-height: 44px; }
-.landing-actions a:first-child { border-radius: 8px; background: var(--lime); color: #071510; padding: 0 24px; min-height: 56px; }
+.landing-actions a:first-child { border-radius: var(--radius); background: var(--lime); color: #071510; padding: 0 24px; min-height: 56px; }
 .landing-actions a:first-child:hover { background: white; }
 .landing figcaption { margin: 0 var(--edge); min-height: 64px; justify-content: space-between; color: #d8e4df; font-size: 13px; }
 .landing figcaption span + span { font-size: 12px; }
@@ -68,9 +60,7 @@
   .landing-copy p { max-width: 38vw; }
 }
 @media (max-width: 767px) {
-  .landing-header > div { height: 64px; gap: 4px; }
-  .landing-header > div > a span { font-size: 18px; }
-  .landing-header nav { background: #061711; }
+  .landing { --edge: 6vw; }
   .landing-copy { min-height: 0; }
   .landing h1 { font-size: 14vw; }
   .landing-copy p { max-width: none; margin-top: 18px; }

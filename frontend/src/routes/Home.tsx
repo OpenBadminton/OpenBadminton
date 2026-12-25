@@ -79,9 +79,7 @@ export default function Home() {
 
   return (
     <>
-      <div className="bg-[#f5f7f8] dark:bg-background">
-        <TournamentBoard latest={c?.dateRange?.[1]} />
-      </div>
+      <TournamentBoard latest={c?.dateRange?.[1]} />
       <details>
         <summary className="container-page cursor-pointer py-6 text-sm font-semibold">{t("home.records")}</summary>
 

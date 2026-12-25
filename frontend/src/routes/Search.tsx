@@ -1,5 +1,4 @@
 import { ui } from "@/lib/ui"
-import { useEffect, useState } from "react"
 import { useSearchParams } from "react-router"
 import { usePageTitle } from "@/lib/format"
 import { useSearch } from "@/lib/records"
@@ -8,21 +7,6 @@ import { RecordList, CompetitionRow, MatchRow, PlayerRow } from "@/components/ob
 export default function Search() {
   const [params, setParams] = useSearchParams()
   const q = params.get("q") ?? ""
-  // Same rhythm as the list-page filters: the field is local, the URL follows 250ms later.
-  const [draft, setDraft] = useState(q)
-  const [seenQ, setSeenQ] = useState(q)
-  if (q !== seenQ) {
-    setSeenQ(q)
-    setDraft(q)
-  }
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const next = draft.trim()
-      if (next === q) return
-      setParams(next ? { q: next } : {}, { replace: true })
-    }, 250)
-    return () => clearTimeout(timer)
-  }, [draft, q, setParams])
   usePageTitle(q ? ui("search", q) : ui("searchLabel"))
   const res = useSearch(q)
   const d = res.data?.data
@@ -31,26 +15,9 @@ export default function Search() {
 
   return (
     <div className="container-page pb-16 pt-10">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          setParams(draft.trim() ? { q: draft.trim() } : {}, { replace: true })
-        }}
-        role="search"
-        className="max-w-xl"
-      >
-        <input
-          autoFocus
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder={ui("playerTournamentYearOrScore")}
-          aria-label={ui("searchLabel")}
-          className="h-11 w-full rounded-lg border border-line bg-card px-4 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-brand/50"
-        />
-      </form>
-
+      <h1 className="display-md">{ui("searchLabel")}</h1>
       {q && (
-        <p className="num mt-4 text-xs text-muted-foreground">
+        <p role="status" className="num mt-2 text-sm text-muted-foreground">
           {res.loading ? ui("searching") : res.error ?? ui("resultsLabel", q, total)}
         </p>
       )}
