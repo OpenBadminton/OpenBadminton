@@ -40,11 +40,6 @@ type accountChallenge struct {
 	remaining int
 }
 
-type accountSession struct {
-	identity accountIdentity
-	expires  time.Time
-}
-
 type accountService struct {
 	origin, host, cookieName  string
 	secure, trustProxy        bool
@@ -58,7 +53,7 @@ type accountService struct {
 
 	mu        sync.Mutex
 	codes     map[string]accountChallenge
-	sessions  map[[32]byte]accountSession
+	sessions  *webSessions
 	nextSweep time.Time
 }
 
@@ -67,7 +62,7 @@ func newAccountService() *accountService {
 		cookieName: "__Host-ob_account", secure: true,
 		cooldown: otpCooldown, perEmail: otpPerEmailHr, perIP: otpPerIPHr, verifies: verifyFails,
 		now: time.Now, lim: newMemLimiter(limiterMaxEntries),
-		codes: make(map[string]accountChallenge), sessions: make(map[[32]byte]accountSession),
+		codes: make(map[string]accountChallenge),
 		links: make(map[string]string),
 	}
 }
@@ -132,6 +127,10 @@ func NewAccountHandler(addr string) (http.Handler, error) {
 		}
 		s.deliver = func(ctx context.Context, email, code string) (map[string]string, error) {
 			return map[string]string{}, m.SendCode(ctx, email, code)
+		}
+		s.sessions, err = s.openWebSessions(os.Getenv("OB_ACCOUNT_SESSION_DB"), false)
+		if err != nil {
+			return nil, errors.New("cannot open or verify OB_ACCOUNT_SESSION_DB")
 		}
 		return s, nil
 	default:
@@ -203,9 +202,10 @@ func (s *accountService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if path == "/api/account/logout" {
-		s.mu.Lock()
-		delete(s.sessions, s.sessionKey(r))
-		s.mu.Unlock()
+		if err := s.sessions.revoke(r.Context(), s.sessionKey(r)); err != nil {
+			accountError(w, http.StatusServiceUnavailable)
+			return
+		}
 		s.cookie(w, "", -1)
 		w.WriteHeader(204)
 		return
@@ -295,13 +295,18 @@ func (s *accountService) login(w http.ResponseWriter, r *http.Request, email, co
 		accountError(w, 401)
 		return
 	}
-	identity := accountIdentity{ID: "my_" + hex.EncodeToString(s.mac("identity", email)[:16]), Email: email, PlayerID: s.links[email]}
-	token := rand.Text()
-	delete(s.sessions, s.sessionKey(r))
-	s.sessions[sha256.Sum256([]byte(token))] = accountSession{identity, now.Add(accountSessionTTL)}
 	s.mu.Unlock()
+	token := rand.Text()
+	if err := s.sessions.replace(r.Context(), s.sessionKey(r), sha256.Sum256([]byte(token)), email, now); err != nil {
+		accountError(w, http.StatusServiceUnavailable)
+		return
+	}
 	s.cookie(w, token, int(accountSessionTTL.Seconds()))
-	accountJSON(w, 200, identity)
+	accountJSON(w, 200, s.identity(email))
+}
+
+func (s *accountService) identity(email string) accountIdentity {
+	return accountIdentity{ID: "my_" + hex.EncodeToString(s.mac("identity", email)[:16]), Email: email, PlayerID: s.links[email]}
 }
 
 func (s *accountService) sessionKey(r *http.Request) [32]byte {
@@ -318,16 +323,20 @@ func (s *accountService) cookie(w http.ResponseWriter, value string, age int) {
 
 func (s *accountService) me(w http.ResponseWriter, r *http.Request) {
 	key := s.sessionKey(r)
-	s.mu.Lock()
-	now := s.now()
-	s.sweepLocked(now)
-	session, ok := s.sessions[key]
-	s.mu.Unlock()
-	if !ok || !now.Before(session.expires) {
+	if key == [32]byte{} {
 		accountError(w, 401)
 		return
 	}
-	accountJSON(w, 200, session.identity)
+	email, err := s.sessions.lookup(r.Context(), key, s.now())
+	if err != nil {
+		accountError(w, http.StatusServiceUnavailable)
+		return
+	}
+	if email == "" {
+		accountError(w, 401)
+		return
+	}
+	accountJSON(w, 200, s.identity(email))
 }
 
 func (s *accountService) sweepLocked(now time.Time) {
@@ -338,11 +347,6 @@ func (s *accountService) sweepLocked(now time.Time) {
 	for k, c := range s.codes {
 		if !now.Before(c.expires) {
 			delete(s.codes, k)
-		}
-	}
-	for k, session := range s.sessions {
-		if !now.Before(session.expires) {
-			delete(s.sessions, k)
 		}
 	}
 }
