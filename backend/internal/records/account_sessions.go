@@ -16,7 +16,9 @@ import (
 // This private local volume belongs to the single web service, not the
 // replaceable results snapshot. Only digests, never bearer tokens, go to disk.
 type webSessions struct {
-	db *sql.DB
+	db   *sql.DB
+	path string
+	file os.FileInfo
 }
 
 const sessionSchema = `
@@ -46,9 +48,23 @@ func InitAccountSessions() error {
 	return store.db.Close()
 }
 
-func (s *accountService) openWebSessions(path string, provision bool) (*webSessions, error) {
+func sessionDirectoryOK(path string) bool {
 	dir, err := os.Lstat(filepath.Dir(path))
-	if !filepath.IsAbs(path) || err != nil || !dir.IsDir() || dir.Mode().Perm() != 0700 {
+	return filepath.IsAbs(path) && filepath.Clean(path) == path && err == nil && dir.IsDir() && dir.Mode().Perm() == 0700
+}
+
+// An open SQLite handle can outlive an unmounted or replaced database. Fail
+// closed rather than accepting sign-ins on a detached copy of the store.
+func (s *webSessions) available() bool {
+	if s == nil || !sessionDirectoryOK(s.path) {
+		return false
+	}
+	info, err := os.Lstat(s.path)
+	return err == nil && info.Mode().IsRegular() && info.Mode().Perm() == 0600 && info.Size() > 0 && os.SameFile(s.file, info)
+}
+
+func (s *accountService) openWebSessions(path string, provision bool) (*webSessions, error) {
+	if !sessionDirectoryOK(path) {
 		return nil, errSessionDB
 	}
 	if provision {
@@ -70,10 +86,10 @@ func (s *accountService) openWebSessions(path string, provision bool) (*webSessi
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	store := &webSessions{db: db}
-	if err := store.check(s.mac("web-session-store-v1", s.origin), provision); err != nil {
+	store := &webSessions{db: db, path: path, file: info}
+	if err := store.check(s.mac("web-session-store-v1", s.origin), provision); err != nil || !store.available() {
 		db.Close()
-		return nil, err
+		return nil, errSessionDB
 	}
 	return store, nil
 }
@@ -111,6 +127,9 @@ func (s *webSessions) check(binding []byte, provision bool) error {
 }
 
 func (s *webSessions) replace(ctx context.Context, old, key [32]byte, email string, now time.Time) error {
+	if !s.available() {
+		return errSessionDB
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -126,6 +145,9 @@ func (s *webSessions) replace(ctx context.Context, old, key [32]byte, email stri
 }
 
 func (s *webSessions) lookup(ctx context.Context, key [32]byte, now time.Time) (string, error) {
+	if !s.available() {
+		return "", errSessionDB
+	}
 	var email string
 	err := s.db.QueryRowContext(ctx, `SELECT email FROM sessions WHERE digest=? AND expires>?`, key[:], now.UnixNano()).Scan(&email)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -135,6 +157,9 @@ func (s *webSessions) lookup(ctx context.Context, key [32]byte, now time.Time) (
 }
 
 func (s *webSessions) revoke(ctx context.Context, key [32]byte) error {
+	if !s.available() {
+		return errSessionDB
+	}
 	_, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE digest=?`, key[:])
 	return err
 }

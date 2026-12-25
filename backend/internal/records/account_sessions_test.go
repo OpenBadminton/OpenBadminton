@@ -192,3 +192,75 @@ func TestAccountStorageFailures(t *testing.T) {
 		t.Fatal("wrong binding accepted")
 	}
 }
+
+func TestAccountVolumeUnavailable(t *testing.T) {
+	path := fixture(t)
+	s := service(t, path, time.Now())
+	c := signIn(t, s, "one@example.invalid", nil, 200)
+	if err := os.Chmod(path, 0400); err != nil {
+		t.Fatal(err)
+	}
+	call(t, s, "me", nil, c, 503)
+	call(t, s, "logout", nil, c, 503)
+	signIn(t, s, "two@example.invalid", c, 503)
+	if err := os.Chmod(path, 0600); err != nil {
+		t.Fatal(err)
+	}
+	checkIdentity(t, s, c, "one@example.invalid")
+	// A different private file with a plausible name must not rebind the handle.
+	s.sessions.path = fixture(t)
+	call(t, s, "me", nil, c, 503)
+	call(t, s, "logout", nil, c, 503)
+}
+
+func TestAccountProductionWiring(t *testing.T) {
+	path := fixture(t)
+	for key, value := range map[string]string{
+		"OB_ACCOUNT_MODE": "smtp", "OB_MAILER": "smtp", "OB_DEV": "0",
+		"SMTP_HOST": "smtp.example.invalid", "SMTP_FROM": "test@example.invalid",
+		"SMTP_USER": "", "SMTP_PASS": "", "SMTP_TLS": "starttls", "OB_ACCOUNT_PLAYER_LINKS": "",
+	} {
+		t.Setenv(key, value)
+	}
+	// Exercise normal startup twice, replacing only mail delivery for this test.
+	open := func() *accountService {
+		h, err := NewAccountHandler("127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := h.(*accountService)
+		s.deliver = func(_ context.Context, _, code string) (map[string]string, error) {
+			return map[string]string{"test": code}, nil
+		}
+		t.Cleanup(func() { s.sessions.db.Close() })
+		return s
+	}
+	first := open()
+	c := signIn(t, first, "one@example.invalid", nil, 200)
+	first.sessions.db.Close()
+	checkIdentity(t, open(), c, "one@example.invalid")
+	for _, bad := range []string{"", path + ".missing"} {
+		t.Setenv("OB_ACCOUNT_SESSION_DB", bad)
+		if _, err := NewAccountHandler("127.0.0.1:0"); err == nil {
+			t.Fatal("session store silently bypassed")
+		}
+	}
+	t.Setenv("OB_ACCOUNT_MODE", "off")
+	if _, err := NewAccountHandler("127.0.0.1:0"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAccountConcurrentSessions(t *testing.T) {
+	path := fixture(t)
+	s := service(t, path, time.Now())
+	for _, email := range []string{"one@example.invalid", "two@example.invalid", "three@example.invalid"} {
+		t.Run(email, func(t *testing.T) {
+			t.Parallel()
+			c := signIn(t, s, email, nil, 200)
+			checkIdentity(t, s, c, email)
+			call(t, s, "logout", nil, c, 204)
+			call(t, s, "me", nil, c, 401)
+		})
+	}
+}
