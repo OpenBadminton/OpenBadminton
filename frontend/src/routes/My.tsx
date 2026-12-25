@@ -279,7 +279,7 @@ function Shelf({ user, logout }: { user: Account; logout: () => void }) {
   }
   function open(entry: Entry, blob: Blob) {
     setActive({ key: entry.key, url: URL.createObjectURL(blob) })
-    if (tab !== "recordings") navigate("/me/recordings")
+    if (tab !== "recordings") navigate("/my/recordings")
     else window.scrollTo(0, 0)
   }
   function pick(entry: Entry | null) {
@@ -397,7 +397,7 @@ function Shelf({ user, logout }: { user: Account; logout: () => void }) {
           update={update}
           close={() => {
             setActive(undefined)
-            navigate("/me", { replace: true })
+            navigate("/my", { replace: true })
           }}
         />
       ) : (

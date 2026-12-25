@@ -19,7 +19,9 @@ function ScrollToTop() {
         return
       }
     }
-    if (pathname !== "/" && !pathname.startsWith("/seasons/") && !pathname.startsWith("/data/")) {
+    const restoreList = pathname === "/" || pathname === "/data" ||
+      pathname.startsWith("/data/") || pathname.startsWith("/seasons/")
+    if (!restoreList) {
       window.scrollTo({ top: 0, behavior: "instant" })
       return
     }

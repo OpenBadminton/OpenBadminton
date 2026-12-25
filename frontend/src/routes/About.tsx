@@ -1,4 +1,5 @@
 import { ui } from "@/lib/ui"
+import { t } from "@/lib/messages"
 import { Link } from "react-router"
 import { ExternalLink } from "lucide-react"
 import { usePageTitle } from "@/lib/format"
@@ -50,7 +51,7 @@ export default function About() {
             ))}
           </div>
           <p className="mt-4 text-sm text-muted-foreground">
-            {ui("thisReleaseExcludesDoublesTeamsVenues")}<Link to="/" className="underline underline-offset-4">{ui("homePage")}</Link>{ui("andAlongsideEachRecord")}
+            {ui("thisReleaseExcludesDoublesTeamsVenues")}<Link to="/data" className="underline underline-offset-4">{t("nav.data")}</Link>{ui("andAlongsideEachRecord")}
           </p>
         </section>
 

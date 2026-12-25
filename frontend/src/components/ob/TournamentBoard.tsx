@@ -37,7 +37,7 @@ function Tournament({ event }: { event: EventCard }) {
   </section>
 }
 
-function Board({ instant, latest }: { instant?: string; latest?: string | null }) {
+export function useRecentTournaments(instant?: string) {
   const [events, setEvents] = useState<EventCard[]>()
   const [error, setError] = useState(false)
   const [retry, setRetry] = useState(0)
@@ -65,14 +65,19 @@ function Board({ instant, latest }: { instant?: string; latest?: string | null }
     void refresh()
     return () => { controller.abort(); window.clearTimeout(timer) }
   }, [instant, retry, retryAt])
+  return { events, error, retryAt, retry: () => setRetry(i => i + 1) }
+}
+
+function Board({ instant, latest }: { instant?: string; latest?: string | null }) {
+  const { events, error, retryAt, retry } = useRecentTournaments(instant)
   return <div className="ob-board" id="schedule">
     <h1 className="sr-only">{t("nav.schedule")}</h1>
     {latest && <p className="text-sm text-muted-foreground" data-coverage={latest}>{t("browse.until", {date: latest})}</p>}
     {retryAt ? <RateNotice previous={!!events?.length} />
-      : error ? <p role="alert">{t("board.error")} · <button className="underline" onClick={() => setRetry(i=>i+1)}>{t("board.retry")}</button></p>
+      : error ? <p role="alert">{t("board.error")} · <button className="underline" onClick={retry}>{t("board.retry")}</button></p>
       : !events?.length && <p role="status">{t(events ? "board.empty" : "board.loading")}</p>}
     {events?.map(e => <Tournament event={e} key={e.season_id} />)}
-    {instant && <Link className="col-span-full text-sm underline" to="/">{t("cards.replay", {time: instant})}</Link>}
+    {instant && <Link className="col-span-full text-sm underline" to="/data">{t("cards.replay", {time: instant})}</Link>}
   </div>
 }
 

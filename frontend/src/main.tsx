@@ -7,6 +7,7 @@ import { LegacyExample, LegacyType } from "@/components/site/LegacyRedirects"
 import { ModelProvider } from "@/lib/records"
 // 公开站
 import Home from "@/routes/Home"
+import Landing from "@/routes/Landing"
 import Data from "@/routes/Data"
 import Match from "@/routes/Match"
 import Player from "@/routes/Player"
@@ -32,6 +33,11 @@ function DocsRedirect() {
   return <Navigate to={pathname.replace(/^\/docs/, "/model/sim")} replace />
 }
 
+function LegacyMy() {
+  const { pathname, search, hash } = useLocation()
+  return <Navigate replace to={{ pathname: pathname.replace(/^\/me/i, "/my"), search, hash }} />
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
@@ -39,12 +45,13 @@ createRoot(document.getElementById("root")!).render(
         <Routes>
           {/* 公开站 */}
           <Route element={<SiteLayout />}>
-            <Route path="/" element={<Home />} />
-            <Route path="/data" element={<Navigate to="/data/match" replace />} />
+            <Route path="/" element={<Landing />} />
+            <Route path="/data" element={<Home />} />
             <Route path="/data/:type" element={<Data />} />
             <Route path="/matches/:id" element={<Match />} />
             <Route path="/players/:id" element={<Player />} />
-            <Route path="/me/:tab?" element={<My />} />
+            <Route path="/my/:tab?" element={<My />} />
+            <Route path="/me/:tab?" element={<LegacyMy />} />
             <Route path="/competitions/:id" element={<Competition />} />
             <Route path="/seasons/:id" element={<Season />} />
             <Route path="/venues/:id" element={<Venue />} />

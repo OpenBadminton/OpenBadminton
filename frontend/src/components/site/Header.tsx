@@ -29,14 +29,15 @@ function HeaderSearch() {
 
 export default function Header() {
   const { pathname } = useLocation()
-  const isMy = pathname === "/me" || pathname.startsWith("/me/")
+  const landing = pathname === "/"
+  const isMy = pathname === "/my" || pathname.startsWith("/my/")
   const sections = [
-    { to: "/", label: t("nav.data"), icon: ChartNoAxesColumn, active: !isMy },
-    { to: "/me", label: currentLocale() === "zh-Hans" ? "我的" : "My", icon: UserRound, active: isMy },
+    { to: "/data", label: t("nav.data"), icon: ChartNoAxesColumn, active: !landing && !isMy },
+    { to: "/my", label: currentLocale() === "zh-Hans" ? "我的" : "My", icon: UserRound, active: isMy },
   ]
 
   return (
-    <header className="sticky top-0 z-50 border-b border-line bg-card">
+    <header className={cn("sticky top-0 z-50 border-b border-line bg-card", landing && "landing-header")}>
       <div className="mx-auto flex h-[60px] w-[94%] max-w-[1160px] items-center gap-4 md:h-16 lg:gap-8">
         <Link to="/" className="flex h-[60px] shrink-0 items-center gap-2" aria-label={t("nav.home")}>
           <BrandMark className="size-7 lg:size-9" />

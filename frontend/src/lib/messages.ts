@@ -3,6 +3,15 @@
 export type Locale = "zh-Hans" | "en"
 
 const catalog = {
+  "landing.rally": { "zh-Hans": "这一拍，", en: "That rally." },
+  "landing.repeat": { "zh-Hans": "再看一次。", en: "On repeat." },
+  "landing.review": { "zh-Hans": "逐分回看自己的比赛，", en: "Break down your own game, one rally at a time." },
+  "landing.follow": { "zh-Hans": "也能追踪喜欢的球员。", en: "Or follow the players you watch." },
+  "landing.my": { "zh-Hans": "复盘我的录像", en: "Review my video" },
+  "landing.results": { "zh-Hans": "查看赛果", en: "Match results" },
+  "landing.latest": { "zh-Hans": "最新赛果", en: "Latest results" },
+  "landing.photo": { "zh-Hans": "劉廣珩在高雄大師賽腾空击球", en: "Liu Kuang-heng jumps to hit a shot at the Kaohsiung Masters" },
+  "landing.changes": { "zh-Hans": "已裁切、压暗", en: "Cropped and shaded" },
   "cards.home": { "zh-Hans": "首页", en: "Home" },
   "cards.query": { "zh-Hans": "搜索球员或赛事", en: "Search players or tournaments" },
   "cards.MS": { "zh-Hans": "男单", en: "Men’s singles" },
