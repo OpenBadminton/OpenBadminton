@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react"
-import { LockKeyhole, Pause, Pencil, Play } from "lucide-react"
+import { LogOut, Pause, Pencil, Play } from "lucide-react"
 import { currentLocale } from "@/lib/messages"
 import { reviewText as t } from "@/lib/reviewText"
 import { clock, localFile, recordingKey, type Entry } from "@/lib/myReview"
@@ -62,10 +62,11 @@ type HomeProps = {
   entries: Entry[]
   profile: Profile
   save: (next: Profile) => boolean
+  logout: () => void
   children: ReactNode
 }
 
-export default function Featured({ owner, email, entries, profile, save, children }: HomeProps) {
+export default function Featured({ owner, email, entries, profile, save, logout, children }: HomeProps) {
   const [draft, setDraft] = useState<Pick<Profile, "nickname" | "motto">>()
   const [choosing, setChoosing] = useState(false)
   const shots = ownShots(owner, entries)
@@ -82,6 +83,18 @@ export default function Featured({ owner, email, entries, profile, save, childre
             <h1>{name}</h1>
             <small>{email}</small>
           </div>
+          {!draft && (
+            <button
+              aria-label={h("Edit profile")}
+              title={h("Edit profile")}
+              onClick={() => setDraft({ nickname: profile.nickname, motto: profile.motto })}
+            >
+              <Pencil size={16} /> <span>{h("Edit profile")}</span>
+            </button>
+          )}
+          <button className="my-signout" onClick={logout} aria-label={t("Sign out")} title={t("Sign out")}>
+            <LogOut size={16} /> <span>{t("Sign out")}</span>
+          </button>
         </div>
         {draft ? (
           <form
@@ -121,87 +134,60 @@ export default function Featured({ owner, email, entries, profile, save, childre
             </div>
           </form>
         ) : (
-          <>
-            {profile.motto && <p className="my-motto">{profile.motto}</p>}
-            <button onClick={() => setDraft({ nickname: profile.nickname, motto: profile.motto })}>
-              <Pencil size={16} />
-              {h("Edit profile")}
-            </button>
-          </>
+          profile.motto && <p className="my-motto">{profile.motto}</p>
         )}
-        <p className="my-private">
-          <LockKeyhole size={14} />
-          {h("Only for this account in this browser. Nothing is published or linked to a player.")}
-        </p>
         {children}
       </div>
-      <section className="my-feature my-card" aria-label={h("Featured shot")}>
-        <div className="my-line">
-          <h2>{h("Featured shot")}</h2>
-          {choosing && shots.length > 0 ? (
-            <button onClick={() => setChoosing(false)}>{h("Cancel")}</button>
-          ) : (
-            selected && (
-              <div className="my-home-actions">
-                <button onClick={() => setChoosing(true)}>{h("Change shot")}</button>
-                <button onClick={() => save({ ...profile, shot: undefined })}>{h("Remove shot")}</button>
-              </div>
-            )
-          )}
-        </div>
-        {choosing && shots.length > 0 ? (
-          <div className="my-choices">
-            {shots.map(({ entry, note }) => (
-              <button
-                key={entry.key + note.id}
-                aria-pressed={selected?.note === note}
-                onClick={() => {
-                  if (save({ ...profile, shot: { key: entry.key, noteId: note.id } })) setChoosing(false)
-                }}
-              >
-                <b>{clock(note.at)}</b>
-                <span>
-                  {note.text}
-                  <small>{entry.title}</small>
-                </span>
-              </button>
-            ))}
-          </div>
-        ) : selected ? (
-          <>
-            <ShotPlayer key={selected.entry.key + selected.note.id} entry={selected.entry} at={selected.note.at} />
-            <div className="my-caption">
-              <b>{clock(selected.note.at)}</b>
-              <span>
-                {selected.note.text}
-                <small>{selected.entry.title}</small>
-              </span>
-            </div>
-          </>
-        ) : (
-          <div className="my-home-empty">
-            <svg viewBox="0 0 216 104" fill="none" stroke="currentColor" aria-hidden="true">
-              <path
-                opacity=".4"
-                d="M4 5h208v94H4zM4 12h208M4 92h208M16 5v94M200 5v94M78 5v94M138 5v94M4 52h74m60 0h74"
-              />
-              <path d="M108 1v102" strokeWidth="2" />
-              <path d="M34 78Q87 10 171 28" strokeDasharray="4 5" strokeWidth="2" />
-              <circle cx="171" cy="28" r="5" fill="currentColor" />
-            </svg>
-            <p>
-              {shots.length
-                ? h("Pick a moment from your own notes to replay here.")
-                : h("Choose a video below, mark a moment and save a note. Then pick your featured shot here.")}
-            </p>
-            {shots.length > 0 && (
-              <button className="my-primary" onClick={() => setChoosing(true)}>
-                {h("Choose featured shot")}
-              </button>
+      {shots.length > 0 && !selected && !choosing && (
+        <button className="my-choose-shot" onClick={() => setChoosing(true)}>{h("Choose featured shot")}</button>
+      )}
+      {shots.length > 0 && (selected || choosing) && (
+        <section className="my-feature my-card" aria-label={h("Featured shot")}>
+          <div className="my-line">
+            <h2>{h("Featured shot")}</h2>
+            {choosing ? (
+              <button onClick={() => setChoosing(false)}>{h("Cancel")}</button>
+            ) : (
+              selected && (
+                <div className="my-home-actions">
+                  <button onClick={() => setChoosing(true)}>{h("Change shot")}</button>
+                  <button onClick={() => save({ ...profile, shot: undefined })}>{h("Remove shot")}</button>
+                </div>
+              )
             )}
           </div>
-        )}
-      </section>
+          {choosing ? (
+            <div className="my-choices">
+              {shots.map(({ entry, note }) => (
+                <button
+                  key={entry.key + note.id}
+                  aria-pressed={selected?.note === note}
+                  onClick={() => {
+                    if (save({ ...profile, shot: { key: entry.key, noteId: note.id } })) setChoosing(false)
+                  }}
+                >
+                  <b>{clock(note.at)}</b>
+                  <span>
+                    {note.text}
+                    <small>{entry.title}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : selected ? (
+            <>
+              <ShotPlayer key={selected.entry.key + selected.note.id} entry={selected.entry} at={selected.note.at} />
+              <div className="my-caption">
+                <b>{clock(selected.note.at)}</b>
+                <span>
+                  {selected.note.text}
+                  <small>{selected.entry.title}</small>
+                </span>
+              </div>
+            </>
+          ) : null}
+        </section>
+      )}
     </div>
   )
 }
@@ -257,7 +243,6 @@ function ShotPlayer({ entry, at }: { entry: Entry; at: number }) {
         <p role="status">{t("Checking file…")}</p>
       ) : (
         <>
-          <p>{h("Choose the original to watch here. No copy will be saved.")}</p>
           <input
             type="file"
             hidden

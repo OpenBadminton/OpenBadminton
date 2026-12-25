@@ -293,11 +293,6 @@ export default function CourtReview({ entry, url, update, close }: Props) {
               )
             })}
           </div>
-          <p>
-            {t(
-              "Motion estimates can miss or split a rally. Only points you award count. Layers show estimates, not confirmed tracks.",
-            )}
-          </p>
           <div className="my-chips">
             {list.map((r, i) => (
               <button
@@ -378,7 +373,7 @@ export default function CourtReview({ entry, url, update, close }: Props) {
           )}
           <label className="my-played">
             <input type="checkbox" checked={entry.played} onChange={(e) => save({ played: e.target.checked })} />
-            {t("I played in this recording · personal stats only")}
+            {t("I played in this recording")}
           </label>
         </section>
         <aside className="my-card">
@@ -461,11 +456,7 @@ export default function CourtReview({ entry, url, update, close }: Props) {
               if (f) void readNotes(f)
             }}
           />
-          <p>
-            {t(
-              "Share only your notes and time marks. Your partner needs the same video. Nothing appears on your public profile.",
-            )}
-          </p>
+          <p>{t("Use the same video to exchange notes.")}</p>
           {selected && (
             <button
               className="my-prompt"

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { Link, useNavigate, useParams } from "react-router"
-import { ArrowRight, Clapperboard, FileVideo, LockKeyhole, LogOut, Trash2 } from "lucide-react"
+import { ArrowRight, Clapperboard, FileVideo, Trash2 } from "lucide-react"
 import { reviewText as t } from "@/lib/reviewText"
 import { usePerson } from "@/lib/records"
 import { usePageTitle } from "@/lib/format"
@@ -69,7 +69,7 @@ function Login({ enter }: { enter: (a: Account) => void }) {
     <form className="my-login my-card" onSubmit={submit}>
       <Clapperboard size={32} className="my-accent" />
       <h1>{t("My recordings")}</h1>
-      <p>{t("Sign in to review rallies and pick up where you left off on this device.")}</p>
+      <p>{t("Sign in to analyze your rallies and save notes.")}</p>
       <label>
         {t("Email address")}
         <input
@@ -126,9 +126,6 @@ function Login({ enter }: { enter: (a: Account) => void }) {
           {t("Change email or request another code")}
         </button>
       )}
-      <small>
-        <LockKeyhole size={14} /> {t("Your videos stay on this device. No cloud backup.")}
-      </small>
     </form>
   )
 }
@@ -220,6 +217,20 @@ function Shelf({ user, logout }: { user: Account; logout: () => void }) {
   const { tab } = useParams()
   const current = entries.find((e) => e.key === active?.key)
   const mine = entries.filter((e) => e.played)
+  const activity = entries.length > 0 && (
+    <div className="my-stats">
+      {[
+        [entries.length, t("All recordings")],
+        [mine.length, t("Recordings I played in")],
+        [mine.reduce((n, e) => n + e.notes.length, 0), t("Notes on my play")],
+      ].map(([v, label]) => (
+        <div key={label}>
+          <b>{v}</b>
+          <small>{label}</small>
+        </div>
+      ))}
+    </div>
+  )
   const storageError = t("Could not save on this device. Check available browser storage.")
   useEffect(() => {
     let alive = true
@@ -269,6 +280,7 @@ function Shelf({ user, logout }: { user: Account; logout: () => void }) {
   function open(entry: Entry, blob: Blob) {
     setActive({ key: entry.key, url: URL.createObjectURL(blob) })
     if (tab !== "recordings") navigate("/me/recordings")
+    else window.scrollTo(0, 0)
   }
   function pick(entry: Entry | null) {
     target.current = entry
@@ -365,20 +377,6 @@ function Shelf({ user, logout }: { user: Account; logout: () => void }) {
   }
   return (
     <>
-      <div className="my-line my-top">
-        <nav>
-          <Link aria-current={!tab ? "page" : undefined} to="/me">
-            {t("Overview")}
-          </Link>
-          <Link aria-current={tab === "recordings" ? "page" : undefined} to="/me/recordings">
-            {t("Recordings")}
-          </Link>
-        </nav>
-        <button onClick={logout}>
-          <LogOut size={15} />
-          {t("Sign out")}
-        </button>
-      </div>
       {error && <p role="alert">{error}</p>}
       <input
         ref={picker}
@@ -397,60 +395,55 @@ function Shelf({ user, logout }: { user: Account; logout: () => void }) {
           entry={current}
           url={active.url}
           update={update}
-          close={() => setActive(undefined)}
+          close={() => {
+            setActive(undefined)
+            navigate("/me", { replace: true })
+          }}
         />
       ) : (
         <>
-          {!tab && ready && (
-            <div className="my-intro">
-              <Featured owner={user.id} email={user.email} entries={entries} profile={profile} save={saveHome}>
-                {user.playerId && <LinkedProfile id={user.playerId} />}
-                <h2>{t("My activity")}</h2>
-                <div className="my-stats">
-                  {[
-                    [mine.length, t("Recordings I played in")],
-                    [mine.reduce((n, e) => n + e.notes.length, 0), t("Notes on my play")],
-                    [entries.length, t("All recordings")],
-                  ].map(([v, label]) => (
-                    <div key={label}>
-                      <b>{v}</b>
-                      <small>{label}</small>
-                    </div>
-                  ))}
-                </div>
-                <p>{t("Only recordings you mark as played count here. Official results are unchanged.")}</p>
-              </Featured>
-            </div>
+          {ready ? (
+            <Featured owner={user.id} email={user.email} entries={entries} profile={profile} save={saveHome} logout={logout}>
+              {user.playerId && <LinkedProfile id={user.playerId} />}
+              {profile.shot && activity}
+            </Featured>
+          ) : (
+            <button className="my-signout" onClick={logout}>{t("Sign out")}</button>
           )}
-          <section className="my-upload my-card">
+          <section className={entries.length ? "my-upload" : "my-upload my-first my-card"}>
             <div>
-              <h2>{t("Review a recording")}</h2>
-              <p>
-                {t(
-                  "No upload. Notes and progress stay in this browser. Other devices need the original file. Use a private device, not a shared browser.",
-                )}
-              </p>
+              <h2>{entries.length ? t("My recordings") : t("Analyze your game")}</h2>
+              {!entries.length && <p>{t("Find rallies, slow down a shot and mark key moments.")}</p>}
+            </div>
+            <div className="my-pick">
+              <button className="my-primary" disabled={!ready || busy} onClick={() => pick(null)}>
+                <FileVideo size={18} />
+                {busy ? t("Checking file…") : t("Choose video")}
+              </button>
               <label>
                 <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
-                {t("Keep a local video copy for one-click return on this device")}
+                {t("Keep a copy on this device")}
               </label>
             </div>
-            <button className="my-primary" disabled={!ready || busy} onClick={() => pick(null)}>
-              <FileVideo size={19} />
-              {busy ? t("Checking file…") : t("Choose video")}
-            </button>
+            {!entries.length && (
+              <svg className="my-court" viewBox="0 0 300 156" fill="none" stroke="currentColor" aria-hidden="true">
+                <path opacity=".45" strokeWidth="1.5" d="M6 12h288v132H6zM6 23h288M6 133h288M22 12v132M278 12v132M108 12v132M192 12v132M6 78h102m84 0h102" />
+                <path d="M150 6v144" strokeWidth="3" />
+                <path d="M52 114Q114 18 244 46" strokeDasharray="5 6" strokeLinecap="round" strokeWidth="3" />
+                <circle cx="244" cy="46" r="6" fill="currentColor" />
+              </svg>
+            )}
           </section>
           {entries.length > 0 && (
             <section>
-              <h2>{t("Continue review")}</h2>
               {entries.map((e) => (
                 <div key={e.key} className="my-line my-entry">
                   <button disabled={busy} onClick={() => resume(e)}>
                     <span>
                       <b>{e.title}</b>
                       <small>
-                        {clock(e.position)} / {clock(e.duration)} · {e.notes.length} {t("notes")} ·{" "}
-                        {e.saved ? t("Play local copy") : t("Reselect original")}
+                        {clock(e.position)} / {clock(e.duration)} · {e.notes.length} {e.notes.length === 1 ? t("note") : t("notes")} ·{" "}
+                        {e.saved ? t("Resume") : t("Reselect original")}
                       </small>
                     </span>
                     <ArrowRight size={17} />
@@ -461,6 +454,7 @@ function Shelf({ user, logout }: { user: Account; logout: () => void }) {
                   </button>
                 </div>
               ))}
+              {!profile.shot && activity}
             </section>
           )}
         </>

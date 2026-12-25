@@ -94,7 +94,13 @@ export default function Home() {
               {atlas.map((a) => (
                 <div key={a.entity} className="bg-card px-4 py-4">
                   <a.icon className="size-4 text-muted-foreground" strokeWidth={1.6} aria-hidden="true" />
-                  <div className="num mt-3 text-xl font-medium leading-none">{fmtInt(a.value)}</div>
+                  {a.entity === "game" || a.entity === "event" ? (
+                    <span className="num mt-3 block text-xl font-medium leading-none">{fmtInt(a.value)}</span>
+                  ) : (
+                    <Link to={`/data/${a.entity}`} className="num mt-3 flex items-center gap-2 text-xl font-medium leading-none text-brand hover:underline" aria-label={`${a.label} · ${fmtInt(a.value)}`}>
+                      {fmtInt(a.value)} <ArrowRight size={16} aria-hidden="true" />
+                    </Link>
+                  )}
                   <div className="mt-1.5 flex items-baseline justify-between gap-2">
                     <span className="text-xs">{a.label}</span>
                     <span className="truncate font-mono text-2xs text-muted-foreground/70">{a.entity}</span>

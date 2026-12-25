@@ -51,7 +51,6 @@
   min-width: 0;
 }
 .my-shell button,
-.my-shell nav a,
 .my-edge,
 .my-shell label:has([type="checkbox"]) {
   display: inline-flex;
@@ -71,8 +70,7 @@
   transition: background 0.15s;
 }
 .my-shell button:not(:disabled):hover,
-.my-shell button[aria-pressed="true"],
-.my-shell [aria-current="page"] {
+.my-shell button[aria-pressed="true"] {
   background: var(--wash);
   color: var(--green);
 }
@@ -106,12 +104,6 @@
 .my-login button {
   width: 100%;
   margin-top: 15px;
-}
-.my-login small {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  margin-top: 24px;
 }
 .my-shell label {
   display: block;
@@ -150,37 +142,21 @@
 .my-line,
 .my-upload,
 .my-actions,
-.my-stats,
-.my-shell nav {
+.my-stats {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
-.my-shell nav {
-  gap: 3px;
-}
 .my-accent,
-.my-shell nav a[aria-current],
 .my-shell .my-note b,
 .my-shell .my-stats b {
   color: var(--green);
 }
-.my-top {
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 20px;
-}
-.my-top button,
+.my-shell .my-signout,
 .my-entry button,
 .my-note button {
   background: transparent;
-}
-.my-intro {
-  padding: 10px 0 18px;
-}
-.my-intro a {
-  margin: 16px 0;
 }
 .my-stats {
   max-width: 650px;
@@ -196,12 +172,60 @@
   font-size: 30px;
 }
 .my-upload {
-  margin: 6px 0 26px;
-  background: linear-gradient(108deg, var(--card) 50%, var(--wash));
-  gap: 18px;
+  margin: 24px 0 8px;
+  gap: 16px;
+  flex-wrap: wrap;
 }
-.my-upload button {
-  flex-shrink: 0;
+.my-pick {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+.my-pick label:has([type="checkbox"]) {
+  min-height: 44px;
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+.my-pick .my-primary {
+  min-height: 48px;
+  padding: 12px 24px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.my-first {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  padding: 48px;
+  gap: 24px 32px;
+  border-radius: 16px;
+}
+.my-first h2 {
+  font-size: clamp(24px, 3vw, 36px);
+  font-weight: 600;
+  line-height: 1.2;
+}
+.my-first p {
+  font-size: 16px;
+  margin: 12px 0 0;
+  text-wrap: pretty;
+}
+.my-court {
+  grid-area: 1 / 2 / 3 / 3;
+  width: min(100%, 360px);
+  justify-self: center;
+  color: var(--green);
+}
+@media (max-width: 800px) {
+  .my-first { grid-template-columns: 1fr; padding: 24px; }
+  .my-court { grid-area: auto; width: min(100%, 240px); }
+  .my-upload:not(.my-first) { flex-direction: column; align-items: stretch; }
+  .my-pick { gap: 4px 16px; }
+}
+@media (max-width: 520px) {
+  .my-pick { flex-direction: column; align-items: stretch; }
+  .my-pick label:has([type="checkbox"]) { justify-content: center; }
 }
 .my-entry {
   border-bottom: 1px solid var(--line);
@@ -438,18 +462,6 @@
 @media (max-width: 600px) {
   .my-shell {
     padding: 12px 0;
-  }
-  .my-top {
-    margin-bottom: 12px;
-  }
-  .my-top button,
-  .my-shell nav a {
-    font-size: 13px;
-    padding: 7px;
-  }
-  .my-upload {
-    display: grid;
-    gap: 10px;
   }
   .my-layers {
     gap: 3px;

@@ -49,18 +49,12 @@ export const homeMessages = {
   "Message to myself": "寄语",
   "Save profile": "保存主页",
   Cancel: "取消",
-  "Only for this account in this browser. Nothing is published or linked to a player.":
-    "仅保存在此浏览器的当前账号下，不公开，也不会认领球员档案。",
   "Featured shot": "代表球",
   "Choose featured shot": "选择代表球",
-  "Choose a video below, mark a moment and save a note. Then pick your featured shot here.":
-    "在下方选择录像，点「记一拍」保存笔记，再回来挑选代表球。",
-  "Pick a moment from your own notes to replay here.": "从自己的笔记里选一拍，在这里反复回看。",
   "Change shot": "更换代表球",
   "Remove shot": "撤下代表球",
   "Play loop": "循环播放",
   Pause: "暂停",
-  "Choose the original to watch here. No copy will be saved.": "重选原片即可在这里播放，不会保存副本。",
   "Rename recording": "录像改名",
   "Recording name": "录像名称",
   "Save name": "保存名称",

@@ -7,18 +7,9 @@
   font-variant-numeric: tabular-nums;
 }
 .dark .browse { --court-ink: #90e5c9; --court-tint: #173f36; background: var(--background); }
-.browse-grid { width: min(1240px,92%); margin: auto; display: grid; grid-template-columns: 232px minmax(0,1fr); gap: 24px; align-items: start; }
-.browse aside { position: sticky; top: 96px; }
-.browse nav, .browse-content { background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
-.browse nav { padding: 16px 12px; }
-.browse h2 { padding: 4px 12px 16px; font-size: 18px; font-weight: 600; }
-.browse-links { display: grid; gap: 4px; }
-.browse-links a { display: flex; align-items: center; gap: 8px; border-radius: 8px; min-height: 40px; padding: 8px 12px; font-size: 15px; }
-.browse-links span { margin-left: auto; font-size: 12px; color: var(--muted-foreground); }
-.browse-links a:hover, .browse-tabs button:hover, .sheet-row:hover { background: var(--soft); }
-.browse-links [aria-current=page], .browse-tabs button[aria-pressed=true] { background: var(--court-tint); color: var(--court-ink); font-weight: 600; }
-.browse-api { display: block; margin: 16px 12px 0; padding: 16px 0 4px; color: var(--muted-foreground); font-size: 13px; border-top: 1px solid var(--line); }
-.browse-content { min-width: 0; padding: 24px; }
+.browse-content { width: min(960px,94%); margin: auto; padding: 24px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+.browse-tabs button:hover, .sheet-row:hover { background: var(--soft); }
+.browse-tabs button[aria-pressed=true] { background: var(--court-tint); color: var(--court-ink); font-weight: 600; }
 .browse-head { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-bottom: 16px; }
 .browse-head h1 { font-size: 26px; font-weight: 600; }
 .browse-head span { color: var(--muted-foreground); font-size: 13px; }
@@ -48,19 +39,12 @@
 .sheet-team[data-won=true] strong { background: #006951; color: white; }
 @media(max-width: 980px) {
   .browse { padding-top: 16px; }
-  .browse-grid { grid-template-columns: minmax(0,1fr); gap: 12px; }
-  .browse aside { position: static; }
-  .browse nav { padding: 0; background: transparent; border: none; }
-  .browse h2, .browse-api, .browse-links span, .browse-links svg { display: none; }
-  .browse-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0; }
-  .browse-links a { padding: 8px; font-size: 14px; }
 }
 @media(max-width: 640px) {
   .browse-content { padding: 16px 12px; border-radius: 12px; }
   .browse-head h1 { font-size: 20px; }
   .browse-head span { font-size: 12px; }
   .browse-head { margin-bottom: 12px; }
-  .browse-links a { padding-inline: 5px; }
   .browse-tabs button { padding: 8px; gap: 4px; }
   .browse .record-list > li > a:not(.sheet-row) { grid-template-columns: 48px minmax(0,1fr) auto; gap: 8px; margin-inline: -8px; padding-inline: 8px; }
   .browse .record-list > li > a:not(.sheet-row) > :last-child { padding-left: 0; }
@@ -92,8 +76,6 @@
   .browse .sheet-team { min-height: 28px; }
 }
 @media (max-width: 640px) {
-  .browse-links { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; }
-  .browse-links a { justify-content: center; min-height: 36px; padding: 4px; font-size: 13px; }
   .browse .sheet-meta { font-size: 12px; }
   .browse .sheet-row { padding: 12px 8px; margin-inline: -8px; }
   .browse .sheet-game { flex-basis: 20px; }

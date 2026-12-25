@@ -1,8 +1,25 @@
 .my-home {
   display: grid;
-  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
-  align-items: center;
-  gap: clamp(24px, 4vw, 48px);
+  gap: 16px;
+  padding: 12px 0 24px;
+  border-bottom: 1px solid var(--line);
+}
+.my-home:has(.my-feature) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px;
+}
+.my-home .my-choose-shot { justify-self: start; }
+.my-identity > div { flex: 1; }
+.my-shell .my-identity button { min-height: 44px; padding: 8px 12px; }
+.my-identity button span { white-space: nowrap; }
+.my-shell .my-signout { color: var(--muted-foreground); }
+.my-bio a, .my-profile-form { margin-top: 16px; }
+@media (max-width: 600px), (min-width: 801px) and (max-width: 1120px) {
+  .my-home .my-identity { gap: 8px; }
+  .my-identity button span { display: none; }
+  .my-shell .my-identity button { width: 44px; flex-shrink: 0; }
+  .my-identity .my-badge { flex-basis: 48px; height: 48px; font-size: 20px; }
+  .my-identity h1, .my-identity small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 .my-bio,
 .my-feature,
@@ -12,7 +29,6 @@
 }
 .my-identity,
 .my-home-actions,
-.my-shell .my-private,
 .my-caption,
 .my-rename {
   display: flex;
@@ -21,7 +37,6 @@
 }
 .my-identity {
   gap: 16px;
-  margin-bottom: 16px;
 }
 .my-badge {
   display: grid;
@@ -40,21 +55,12 @@
   white-space: pre-wrap;
   font-size: 17px;
   color: inherit;
-  margin-bottom: 16px;
+  margin: 16px 0 0;
 }
-.my-shell .my-private {
-  margin: 12px 0 20px;
-  align-items: baseline;
-  font-size: 12px;
-}
-.my-private svg,
 .my-caption b,
 .my-choices b {
   flex-shrink: 0;
   color: var(--green);
-}
-.my-bio .my-stats {
-  margin: 12px 0;
 }
 .my-home-actions,
 .my-rename,
@@ -108,10 +114,6 @@
   background: var(--soft);
   border-radius: 12px;
 }
-.my-home-empty svg {
-  width: min(68%, 216px);
-  color: var(--green);
-}
 .my-shell .my-home-empty p {
   max-width: 36ch;
   text-wrap: balance;
@@ -163,24 +165,20 @@
   inset: 0 0 auto;
 }
 @media (max-width: 800px) {
-  .my-home {
+  .my-home:has(.my-feature) {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
-  .my-shell .my-private {
-    margin-bottom: 12px;
-  }
-  .my-bio .my-stats b {
+  .my-home:has(.my-feature) .my-bio { display: contents; }
+  .my-home:has(.my-feature) .my-stats { order: 1; }
+  .my-stats b {
     font-size: 24px;
   }
-  .my-bio .my-stats div {
+  .my-stats div {
     padding-left: 8px;
   }
   .my-home-empty {
     padding: 12px;
-  }
-  .my-home-empty svg {
-    width: 136px;
   }
   .my-shell .my-home button,
   .my-entry button {
