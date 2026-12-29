@@ -1,0 +1,74 @@
+.player-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin-top: 20px;
+  padding: 40px 48px;
+  border-radius: 20px;
+  background: #073f35;
+  color: white;
+}
+.player-hero, .player-highlights section, #profile { scroll-margin-top: 92px; }
+.player-hero > svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+.player-heading { width: 65%; overflow-wrap: anywhere; }
+.player-meta { color: #d8ede6; font-size: 15px; font-weight: 500; }
+.player-hero h1 { margin: 12px 0 8px; font-weight: 600; font-size: clamp(38px, 4.3vw, 60px); letter-spacing: -.04em; line-height: 1.1; text-wrap: balance; }
+.player-heading p { font-size: 20px; color: #e1f2ea; }
+.player-totals { margin-top: 32px; display: flex; gap: clamp(28px,4vw,60px); font-variant-numeric: tabular-nums; }
+.player-totals dt { color: #d8ede6; font-size: 14px; }
+.player-totals dd { font-size: clamp(24px,2.4vw,36px); font-weight: 500; line-height: 1.3; }
+.player-totals div:last-child dd { color: var(--lime); }
+.player-initials {
+  position: absolute;
+  top: 9%;
+  right: 5%;
+  display: grid;
+  place-items: center;
+  width: min(28%, 300px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #d8e7c2;
+  color: #105f4d;
+  font-size: clamp(72px,9vw,128px);
+  font-weight: 600;
+  letter-spacing: -.06em;
+  line-height: 1;
+}
+.player-nav { display: flex; gap: 32px; align-items: center; border-bottom: 1px solid var(--line); }
+.player-nav a { font-size: 15px; padding: 20px 0 16px; border-bottom: 3px solid transparent; }
+.player-nav a:hover, .player-nav a:focus-visible { color: var(--brand); border-color: currentColor; }
+.player-highlights { display: grid; gap: 40px; grid-template-columns: minmax(0, 1.8fr) minmax(320px, 1fr); margin-top: 28px; }
+.player-highlights > * { min-width: 0; }
+.player-highlights aside section + section { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 24px; }
+.player-strip { display: flex; gap: 3px; }
+.player-strip a { display: grid; place-items: center; flex: 1; max-width: 40px; height: 36px; font-size: 13px; border-radius: 4px; font-weight: 600; background: var(--soft); color: var(--foreground); }
+.player-strip [data-win=true] { background: var(--action); color: var(--action-ink); }
+.player-strip a:hover { outline: 2px solid var(--brand); }
+.player-pair { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.player-pair a { display: flex; min-width: 0; align-items: center; gap: 12px; line-height: 1.35; overflow-wrap: anywhere; font-weight: 500; }
+.player-pair small { display: block; font-weight: 400; font-size: 13px; color: var(--muted-foreground); margin-top: 4px; }
+.player-pair a:last-child, .player-all { font-size: 13px; color: var(--brand); flex: none; gap: 4px; font-weight: 500; }
+.player-pair a:hover, .player-all:hover { text-decoration: underline; text-underline-offset: 4px; }
+.player-all { margin-top: 16px; }
+.player-monogram { flex: none; display: grid; place-items: center; font-size: 14px; background: var(--soft); color: var(--brand); width: 40px; height: 40px; border-radius: 50%; }
+@media (max-width: 900px) {
+  .player-highlights { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .player-hero { padding: 28px; }
+  .player-hero > svg { opacity: .5; }
+  .player-nav { gap: 20px; }
+}
+@media (max-width: 640px) {
+  .player-hero { padding: 20px; border-radius: 14px; margin-top: 16px; }
+  .player-heading { width: 100%; }
+  .player-heading h1, .player-heading p, .player-meta { width: 70%; }
+  .player-meta { font-size: 13px; }
+  .player-hero h1 { font-size: clamp(26px, 7vw, 36px); }
+  .player-initials { width: 23%; right: 5%; top: 20px; font-size: 9vw; }
+  .player-totals { gap: 8px; justify-content: space-between; margin-top: 24px; }
+  .player-totals dt { font-size: 12px; }
+  .player-totals dd { font-size: 22px; }
+  .player-nav { gap: 0; justify-content: space-between; flex-wrap: wrap; }
+  .player-nav a { font-size: 14px; padding-block: 16px 12px; }
+  .player-highlights { margin-top: 20px; }
+  .player-strip { gap: 2px; }
+}
