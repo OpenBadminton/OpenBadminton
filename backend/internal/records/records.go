@@ -471,19 +471,24 @@ func (s *recordStore) matchList() []record {
 			if ev, _ := m["event"].(record); ev != nil {
 				s.byEvent[str(ev["event_id"])] = append(s.byEvent[str(ev["event_id"])], i)
 			}
+			winner := str(m["winner_side"])
 			for _, side := range []string{"a", "b"} {
 				sv, _ := m["side_"+side].(record)
 				ps, _ := sv["persons"].([]record)
 				for _, p := range ps {
 					id := str(p["person_id"])
 					s.byPerson[id] = append(s.byPerson[id], matchRef{idx: i, side: side})
+					// Preserve every fixture in the player's history, but only count decided results.
+					if winner != "a" && winner != "b" {
+						continue
+					}
 					st := s.personStat[id]
 					if st == nil {
 						st = record{"played": 0, "won": 0, "lost": 0}
 						s.personStat[id] = st
 					}
 					st["played"] = st["played"].(int) + 1
-					if str(m["winner_side"]) == side {
+					if winner == side {
 						st["won"] = st["won"].(int) + 1
 					} else {
 						st["lost"] = st["lost"].(int) + 1
