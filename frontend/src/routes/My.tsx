@@ -1,40 +1,22 @@
-import { useEffect, useRef, useState, type FormEvent } from "react"
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 import { ArrowRight, Clapperboard, FileVideo, Trash2 } from "lucide-react"
 import { reviewText as t } from "@/lib/reviewText"
 import { usePerson } from "@/lib/records"
 import { usePageTitle } from "@/lib/format"
-import { clock, library, localFile, persist, recordingKey, remove, type Entry } from "@/lib/myReview"
+import { clock, library, localFile, persist, recordingKey, remove, ReviewConflict, type Entry } from "@/lib/myReview"
+import { account, identity, listen, notify, videoDuration, type Session } from "@/lib/librarySession"
 import { loadProfile, ownShots, resolveShot, saveProfile, type Profile } from "@/lib/featured"
 import CourtReview from "./CourtReview"
 import "./my.css"
 import Featured, { Rename } from "./Featured"
+import { points } from '@/lib/myReview'
+import { draftOf,storeDraft } from '@/lib/reviewDraft'
 
-type Account = { id: string; email: string; playerId?: string }
-
-async function account(path: string, body?: object) {
-  const res = await fetch("/api/account/" + path, {
-    cache: "no-store",
-    credentials: "same-origin",
-    ...(body
-      ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
-      : {}),
-  })
-  if (!res.ok) throw Error(String(res.status))
-  return res.status === 204 ? null : res.json()
-}
-const tabId = Math.random().toString(36).slice(2)
-function notify() {
-  if (typeof BroadcastChannel === "undefined") return
-  const channel = new BroadcastChannel("ob-account")
-  channel.postMessage(tabId)
-  channel.close()
-}
-function Login({ enter }: { enter: (a: Account) => void }) {
+function Login({ enter }: { enter: () => void }) {
   const [email, setEmail] = useState("")
   const [code, setCode] = useState("")
   const [sent, setSent] = useState(false)
-  const [test, setTest] = useState("")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   async function submit(event: FormEvent) {
@@ -44,14 +26,13 @@ function Login({ enter }: { enter: (a: Account) => void }) {
     setError("")
     try {
       if (!sent) {
-        const response = await account("code", { email: email.trim() })
-        if (import.meta.env.MODE === "accounttest") setTest(response.testCode || "")
+        await account("code", { email: email.trim() })
         setSent(true)
       } else {
         const a = await account("login", { email: email.trim(), code })
         if (!a?.id) throw Error("login")
-        enter(a)
-        notify()
+        notify("ob-account")
+        enter()
       }
     } catch (e) {
       setError(
@@ -85,13 +66,7 @@ function Login({ enter }: { enter: (a: Account) => void }) {
       </label>
       {sent && (
         <>
-          {import.meta.env.MODE === "accounttest" && test ? (
-            <p className="my-warn">
-              Local test only · 本机测试码 <b data-testid="local-code">{test}</b> · 未发邮件
-            </p>
-          ) : (
-            <p>{t("Enter the code from your email.")}</p>
-          )}
+          <p>{t("Enter the code from your email.")}</p>
           <label>
             {t("Verification code")}
             <input
@@ -120,7 +95,6 @@ function Login({ enter }: { enter: (a: Account) => void }) {
             setSent(false)
             setError("")
             setCode("")
-            setTest("")
           }}
         >
           {t("Change email or request another code")}
@@ -131,55 +105,99 @@ function Login({ enter }: { enter: (a: Account) => void }) {
 }
 
 export default function My() {
-  const [user, setUser] = useState<Account | null>()
-  const [error, setError] = useState(false)
+  const [session, setSession] = useState<Session | null>()
+  const [error, setError] = useState("")
+  const current = useRef<Session | null>(null)
+  const generation = useRef(0)
+  const privateView = useRef<HTMLDivElement>(null)
   usePageTitle(t("My recordings"))
-  useEffect(() => {
-    let active = true
-    account("me")
-      .then((a) => {
-        if (active) setUser(a?.id ? a : null)
-      })
-      .catch(() => {
-        if (active) setUser(null)
-      })
-    const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("ob-account") : null
-    if (channel)
-      channel.onmessage = (event) => {
-        if (event.data !== tabId) {
-          active = false
-          setUser(null)
-        }
-      }
-    function onShow(e: PageTransitionEvent) {
-      if (e.persisted) location.reload()
+  function lock(message = "") {
+    generation.current++
+    current.current?.controller.abort()
+    current.current = null
+    setSession(null)
+    setError(message)
+  }
+  async function check() {
+    const request = ++generation.current
+    setError("")
+    setSession(undefined)
+    try {
+      const user = await identity()
+      if (request !== generation.current) return
+      current.current = user ? { user, controller: new AbortController() } : null
+      setSession(current.current)
+    } catch {
+      if (request === generation.current) lock(t("Could not verify your session. Reconnect and try again."))
     }
+  }
+  async function verify(expected: Session) {
+    if (expected !== current.current) return false
+    try {
+      const user = await identity()
+      if (expected !== current.current) return false
+      if (user?.id === expected.user.id) return true
+      lock()
+    } catch {
+      if (expected === current.current) lock(t("Could not verify your session. Reconnect and try again."))
+    }
+    return false
+  }
+  useEffect(() => {
+    void check()
+    const unsubscribe = listen("ob-account", () => lock())
+    function hide() {
+      if (privateView.current) privateView.current.hidden = true
+    }
+    async function refresh() {
+      const expected = current.current
+      if (document.hidden) return hide()
+      if (expected && await verify(expected) && privateView.current && !document.hidden) {
+        privateView.current.hidden = false
+      }
+    }
+    async function onShow(e: PageTransitionEvent) {
+      // The bfcache may have missed both account and deletion notifications.
+      if (e.persisted && current.current && await verify(current.current)) location.reload()
+    }
+    document.addEventListener("visibilitychange", refresh)
+    window.addEventListener("focus", refresh)
+    window.addEventListener("pagehide", hide)
     window.addEventListener("pageshow", onShow)
     return () => {
-      active = false
-      channel?.close()
+      generation.current++
+      current.current = null
+      unsubscribe()
+      document.removeEventListener("visibilitychange", refresh)
+      window.removeEventListener("focus", refresh)
+      window.removeEventListener("pagehide", hide)
       window.removeEventListener("pageshow", onShow)
     }
   }, [])
   async function logout() {
+    lock()
+    setSession(undefined)
+    const request = generation.current
     try {
       await account("logout", {})
-      setUser(null)
-      setError(false)
-      notify()
+      if (request === generation.current) setSession(null)
+      notify("ob-account")
     } catch {
-      setError(true)
+      if (request === generation.current) lock(t("Reconnect to sign out. Your session is still active."))
     }
   }
   return (
     <div className="my-shell">
-      {error && <p role="alert">{t("Reconnect to sign out. Your session is still active.")}</p>}
-      {user === undefined ? (
+      {error ? (
+        <p role="alert">{error} <button onClick={check}>{t("Retry")}</button></p>
+      ) : session === undefined ? (
         "…"
-      ) : user ? (
-        <Shelf key={user.id} user={user} logout={logout} />
+      ) : session ? (
+        <div ref={privateView}>
+          <Shelf key={session.user.id} session={session} verify={() => verify(session)} logout={logout} />
+        </div>
       ) : (
-        <Login enter={setUser} />
+        <Login enter={check} />
       )}
     </div>
   )
@@ -202,14 +220,36 @@ function LinkedProfile({ id }: { id: string }) {
   )
 }
 
-function Shelf({ user, logout }: { user: Account; logout: () => void }) {
+type Draft = { committed: Entry; latest: Entry; writing: boolean }
+
+function Shelf({ session, verify, logout }: { session: Session; verify: () => Promise<boolean>; logout: () => void }) {
+  const { user, controller: { signal } } = session
   const [entries, setEntries] = useState<Entry[]>([])
   const [profile, setProfile] = useState<Profile>({ nickname: "", motto: "" })
-  const [active, setActive] = useState<{ key: string; url: string }>()
+  const [active, setActive] = useState<{ key: string; blob: Blob; edit: Draft }>()
+  const [url, setUrl] = useState("")
+  const [reload, setReload] = useState(0)
   const [ready, setReady] = useState(false)
   const [keep, setKeep] = useState(false)
   const [error, setError] = useState("")
-  const [busy, setBusy] = useState(false)
+  const [checking, setBusy] = useState(false)
+  const [writing, setWriting] = useState(false)
+  const [unsaved, setUnsaved] = useState(false)
+  const [orphan, setOrphan] = useState('')
+  const [detail, setDetail] = useState<string>()
+  const noteDraft = useRef('')
+  useEffect(() => {
+    function guard(e: BeforeUnloadEvent) {
+      if (draft.current?.writing || unsaved || orphan || noteDraft.current.trim()) {
+        e.preventDefault()
+        e.returnValue = true
+      }
+    }
+    window.addEventListener('beforeunload',guard)
+    return () => window.removeEventListener('beforeunload',guard)
+  }, [unsaved,orphan])
+  const busy = checking || writing || unsaved
+  const draft = useRef<Draft | null>(null)
   const picking = useRef<AbortController | null>(null)
   const target = useRef<Entry | null>(null)
   const picker = useRef<HTMLInputElement>(null)
@@ -232,11 +272,16 @@ function Shelf({ user, logout }: { user: Account; logout: () => void }) {
     </div>
   )
   const storageError = t("Could not save on this device. Check available browser storage.")
+  const conflict = t("This review changed or was deleted in another tab. Reopen it from the library.")
+  function refreshLibrary() {
+    setReady(false)
+    setReload((n) => n + 1)
+  }
   useEffect(() => {
     let alive = true
     library(user.id)
       .then((rows) => {
-        if (alive) {
+        if (alive && !signal.aborted) {
           setEntries(rows.sort((a, b) => b.date - a.date))
           setReady(true)
           const home = loadProfile(user.id)
@@ -247,13 +292,16 @@ function Shelf({ user, logout }: { user: Account; logout: () => void }) {
           } else setProfile(home)
         }
       })
-      .catch(() => setError(storageError))
+      .catch(() => {
+        if (alive && !signal.aborted) setError(storageError)
+      })
     return () => {
       alive = false
       picking.current?.abort()
     }
-  }, [user.id, storageError])
+  }, [user.id, storageError, signal, reload])
   function saveHome(next: Profile) {
+    if (signal.aborted) return false
     try {
       saveProfile(user.id, next)
       setProfile(next)
@@ -264,63 +312,153 @@ function Shelf({ user, logout }: { user: Account; logout: () => void }) {
       return false
     }
   }
+  function invalidate() {
+    if (noteDraft.current.trim()) setOrphan(noteDraft.current)
+    noteDraft.current = ''
+    draft.current = null
+    setUnsaved(false)
+    setWriting(false)
+    setActive(undefined)
+    setUrl("")
+  }
+  function failed(reason: unknown) {
+    if (signal.aborted) return
+    if (reason instanceof ReviewConflict) {
+      invalidate()
+      setEntries([])
+      refreshLibrary()
+      setError(conflict)
+    } else setError(storageError)
+  }
+  const deleted = useEffectEvent((id: string) => {
+    const row = entries.find((e) => JSON.stringify([user.id, e.key, e.archive]) === id)
+    if (!row || signal.aborted) return
+    if (draft.current?.committed.key === row.key) invalidate()
+    storeDraft(row)
+    if (detail===row.key) setDetail(undefined)
+    if (target.current?.key === row.key) picking.current?.abort()
+    if (profile.shot?.key === row.key) setProfile({ ...profile, shot: undefined })
+    setEntries((prev) => prev.filter((e) => e.key !== row.key))
+    setError(conflict)
+  })
+  useEffect(() => listen("ob-review-deleted", deleted), [])
+  // Keep the requested fingerprint until the next explicit pick. Some native
+  // file pickers emit cancel before change; never turn a reselect into a new file.
+  // Lease the URL only for the mounted route. Back/forward must not reuse a
+  // revoked URL or keep the original file alive after leaving the player.
   useEffect(() => {
-    const url = active?.url
+    if (tab !== "recordings") setActive(undefined)
+  }, [tab])
+  useEffect(() => {
+    if (!active || tab !== "recordings") return
+    const src = URL.createObjectURL(active.blob)
+    setUrl(src)
     return () => {
-      if (url) URL.revokeObjectURL(url)
+      URL.revokeObjectURL(src)
+      setUrl("")
     }
-  }, [active])
-  function update(e: Entry) {
-    if (profile.shot?.key === e.key && !resolveShot(ownShots(user.id, [e]), profile.shot)) {
-      saveHome({ ...profile, shot: undefined })
-    }
+  }, [active, tab])
+  function replace(e: Entry) {
     setEntries((prev) => prev.map((row) => (row.key === e.key ? e : row)))
-    persist(e).catch(() => setError(storageError))
+  }
+  // There can be several synchronous editor changes before IDB finishes a
+  // commit. Coalesce them without letting a late completion roll the UI back.
+  async function flush(edit: Draft) {
+    if (edit.writing || signal.aborted || edit !== draft.current) return
+    edit.writing = true
+    setWriting(true)
+    try {
+      while (edit === draft.current) {
+        const snapshot = edit.latest
+        edit.committed = await persist({ ...snapshot, revision: edit.committed.revision }, undefined, signal)
+        if (signal.aborted || edit !== draft.current) return
+        if (snapshot !== edit.latest) continue
+        replace(edit.committed)
+        setUnsaved(false)
+        if (profile.shot?.key === snapshot.key && !resolveShot(ownShots(user.id, [snapshot]), profile.shot)) {
+          saveHome({ ...profile, shot: undefined })
+        }
+        break
+      }
+    } catch (reason) {
+      if (signal.aborted || edit !== draft.current) return
+      if (reason instanceof ReviewConflict) failed(reason)
+      else setUnsaved(true)
+    } finally {
+      edit.writing = false
+      if (edit === draft.current) setWriting(false)
+    }
+  }
+  function update(edit: Draft, e: Entry) {
+    if (signal.aborted || edit !== draft.current || e.owner !== user.id || e.key !== edit.committed.key) return
+    edit.latest = e
+    replace(e)
+    void flush(edit)
   }
   function open(entry: Entry, blob: Blob) {
-    setActive({ key: entry.key, url: URL.createObjectURL(blob) })
+    noteDraft.current = draftOf(entry)?.text ?? ''
+    setDetail(undefined)
+    const edit = { committed: entry, latest: entry, writing: false }
+    draft.current = edit
+    setEntries((prev) => [entry, ...prev.filter((e) => e.key !== entry.key)])
+    setActive({ key: entry.key, blob, edit })
     if (tab !== "recordings") navigate("/my/recordings")
     else window.scrollTo(0, 0)
   }
   function pick(entry: Entry | null) {
+    if (signal.aborted || busy) return
+    setError("")
     target.current = entry
     picker.current?.click()
   }
-  async function resume(entry: Entry) {
-    setError("")
-    if (!entry.saved) return pick(entry)
+  async function choose(original: Entry | null, file?: File) {
+    if (signal.aborted || (original && original.owner !== user.id)) return
+    picking.current?.abort()
     const controller = new AbortController()
     picking.current = controller
-    setBusy(true)
-    try {
-      const blob = await localFile(entry)
-      if (controller.signal.aborted) return
-      if (blob) return open(entry, blob)
-      update({ ...entry, saved: false })
-    } catch {
-      setError(storageError)
-    } finally {
-      setBusy(false)
-    }
-  }
-  async function choose(file: File) {
+    const operation = AbortSignal.any([signal, controller.signal])
+    target.current = original
     setError("")
     setBusy(true)
-    const controller = new AbortController()
-    picking.current = controller
+    if (file) setKeep(false)
     try {
-      const key = await recordingKey(file, controller.signal)
-      if (controller.signal.aborted) return
-      if (target.current && key !== target.current.key) {
-        setError(t("Different recording. Choose the original file for these notes."))
+      if (!await verify() || operation.aborted) return
+      const blob = file ?? (original && await localFile(original))
+      let key = ""
+      try {
+        if (blob?.size) key = await recordingKey(blob, operation)
+      } catch {
+        if (!operation.aborted) setError(t("This browser cannot play this file. Try H.264 MP4."))
         return
       }
-      const old = entries.find((e) => e.key === key)
-      const entry: Entry = old || {
+      if (original && key !== original.key) {
+        if (file) {
+          setError(t("Different recording. Choose the original file for these notes."))
+          return
+        }
+        // A missing or mismatched copy cannot be used for this review. Keep
+        // all metadata and require the original fingerprint on re-selection.
+        replace(await persist({ ...original, saved: false }, undefined, operation))
+        setError(t("The browser copy is unavailable. Reselect the original to continue."))
+        return
+      }
+      let duration: number
+      try {
+        if (!blob?.size) throw Error("Missing file")
+        duration = await videoDuration(blob, operation)
+      } catch {
+        // A missing decoder or a timeout is not permission to delete a saved video.
+        if (!operation.aborted) setError(t("This browser cannot play this file. Try H.264 MP4."))
+        return
+      }
+      // Hashing a long recording may outlive the session or a different tab's deletion.
+      if (operation.aborted || !await verify() || operation.aborted) return
+      const old = original ?? entries.find((e) => e.key === key)
+      const entry: Entry = old ?? {
         owner: user.id,
         key,
-        title: file.name,
-        duration: 0,
+        title: file!.name,
+        duration,
         position: 0,
         date: Date.now(),
         notes: [],
@@ -329,33 +467,36 @@ function Shelf({ user, logout }: { user: Account; logout: () => void }) {
         played: false,
         saved: false,
       }
-      const next = { ...entry, date: Date.now(), saved: entry.saved || keep }
+      const copy = file && keep && !entry.saved ? file : undefined
+      const next = { ...entry, archive:entry.archive ?? crypto.randomUUID(), duration, date: Date.now(), saved: entry.saved || !!copy }
+      let committed: Entry
       try {
-        await persist(next, keep && !entry.saved ? file : undefined)
-      } catch {
-        next.saved = false
-        await persist(next)
+        committed = await persist(next, copy, operation)
+      } catch (reason) {
+        if (!copy || operation.aborted || reason instanceof ReviewConflict) throw reason
+        committed = await persist({ ...next, saved: false }, undefined, operation)
         setError(t("Not enough room for the video. Only notes and timestamps are saved."))
       }
-      if (controller.signal.aborted) return
-      setEntries((prev) => [next, ...prev.filter((e) => e.key !== key)])
-      open(next, file)
-    } catch {
-      if (!controller.signal.aborted) setError(storageError)
+      if (!operation.aborted) open(committed, blob)
+    } catch (reason) {
+      if (!operation.aborted) failed(reason)
     } finally {
-      setBusy(false)
+      if (picking.current === controller) {
+        target.current = null
+        picking.current = null
+        setBusy(false)
+      }
     }
   }
   async function rename(e: Entry, title: string) {
     setBusy(true)
     try {
-      const next = { ...e, title }
-      await persist(next)
-      setEntries((prev) => prev.map((row) => (row.key === e.key ? next : row)))
+      if (e.owner !== user.id || !await verify()) return false
+      replace(await persist({ ...e, title }, undefined, signal))
       setError("")
       return true
-    } catch {
-      setError(storageError)
+    } catch (reason) {
+      failed(reason)
       return false
     } finally {
       setBusy(false)
@@ -365,42 +506,68 @@ function Shelf({ user, logout }: { user: Account; logout: () => void }) {
     if (!confirm(t("Remove this review, notes and any browser copy? Your original file stays intact."))) return
     setBusy(true)
     try {
-      await remove(e)
-      if (active?.key === e.key) setActive(undefined)
+      if (e.owner !== user.id || !await verify()) return
+      await remove(e, signal)
+      notify("ob-review-deleted", JSON.stringify([user.id, e.key, e.archive]))
+      storeDraft(e)
+      if (e.key===detail) setDetail(undefined)
+      if (draft.current?.committed.key === e.key) invalidate()
+      setError("")
       if (profile.shot?.key === e.key) saveHome({ ...profile, shot: undefined })
       setEntries((prev) => prev.filter((row) => row.key !== e.key))
-    } catch {
-      setError(storageError)
+    } catch (reason) {
+      failed(reason)
     } finally {
       setBusy(false)
     }
   }
   return (
     <>
-      {error && <p role="alert">{error}</p>}
+      {writing && <small role="status" className="my-saving">{t('Saving…')}</small>}
+      {error && (
+        <p role="alert">
+          {error} {!ready && <button onClick={() => { setError(""); refreshLibrary() }}>{t("Retry")}</button>}
+        </p>
+      )}
+      {orphan && <div className="my-warn">
+        <label>{t('Unsaved draft. Copy it before leaving. It will not be saved to the deleted review.')}<textarea readOnly value={orphan} /></label>
+        <button onClick={()=>setOrphan('')}>{t('Dismiss draft')}</button>
+      </div>}
+      {unsaved && (
+        <p role="alert">
+          {t("Your latest changes are not saved.")} {storageError}{" "}
+          <button disabled={writing} onClick={async () => {
+            const edit = draft.current
+            if (edit && await verify()) void flush(edit)
+          }}>{t("Retry save")}</button>
+        </p>
+      )}
       <input
         ref={picker}
         type="file"
         hidden
-        accept="video/*"
+        accept="video/*,.mp4,.mov,.webm"
+        disabled={busy || !ready || !!active}
         onChange={(e) => {
           const file = e.target.files?.[0]
           e.target.value = ""
-          if (file) void choose(file)
+          if (file) void choose(target.current, file)
         }}
       />
-      {tab === "recordings" && active && current ? (
+      {tab === "recordings" && active && current ? (url && (
         <CourtReview
-          key={active.url}
+          key={url}
           entry={current}
-          url={active.url}
-          update={update}
+          url={url}
+          noteDraft={noteDraft}
+          update={(e) => update(active.edit, e)}
           close={() => {
+            noteDraft.current = ''
             setActive(undefined)
             navigate("/my", { replace: true })
           }}
         />
-      ) : (
+      )) : (
         <>
           {ready ? (
             <Featured owner={user.id} email={user.email} entries={entries} profile={profile} save={saveHome} logout={logout}>
@@ -414,14 +581,15 @@ function Shelf({ user, logout }: { user: Account; logout: () => void }) {
             <div>
               <h2>{entries.length ? t("My recordings") : t("Analyze your game")}</h2>
               {!entries.length && <p>{t("Find rallies, slow down a shot and mark key moments.")}</p>}
+              <small>{t('Choose a video your browser can play (MP4/H.264 recommended). Fixed cameras work best. Long videos use fewer samples per second. You can stop or scan just a section.')}</small>
             </div>
             <div className="my-pick">
               <button className="my-primary" disabled={!ready || busy} onClick={() => pick(null)}>
                 <FileVideo size={18} />
-                {busy ? t("Checking file…") : t("Choose video")}
+                {checking ? t("Checking file…") : t("Choose video")}
               </button>
               <label>
-                <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
+                <input type="checkbox" disabled={busy} checked={keep} onChange={(e) => setKeep(e.target.checked)} />
                 {t("Keep a copy on this device")}
               </label>
             </div>
@@ -434,24 +602,30 @@ function Shelf({ user, logout }: { user: Account; logout: () => void }) {
               </svg>
             )}
           </section>
+          <p className="my-privacy">
+            {t("Videos stay on this device. This browser keeps your review and notes for this account after sign-out. Only select the box to keep a video copy too. Delete the review or clear site data to remove them.")}
+          </p>
           {entries.length > 0 && (
             <section>
               {entries.map((e) => (
-                <div key={e.key} className="my-line my-entry">
-                  <button disabled={busy} onClick={() => resume(e)}>
+                <div key={e.key}>
+                <div className="my-line my-entry">
+                  <button disabled={busy} aria-expanded={e.saved?undefined:detail===e.key} onClick={() => e.saved ? void choose(e) : setDetail(detail===e.key?undefined:e.key)}>
                     <span>
                       <b>{e.title}</b>
                       <small>
                         {clock(e.position)} / {clock(e.duration)} · {e.notes.length} {e.notes.length === 1 ? t("note") : t("notes")} ·{" "}
-                        {e.saved ? t("Resume") : t("Reselect original")}
+                        {e.saved ? t("Resume") : t('Review details')}
                       </small>
                     </span>
                     <ArrowRight size={17} />
                   </button>
                   <Rename entry={e} busy={busy} rename={(title) => rename(e, title)} />
-                  <button disabled={busy} aria-label={t("Delete review")} onClick={() => forget(e)}>
+                  <button disabled={checking || writing} aria-label={t("Delete review")} onClick={() => forget(e)}>
                     <Trash2 size={16} />
                   </button>
+                </div>
+                {!e.saved && detail===e.key && <ReviewDetails entry={e} busy={busy} play={()=>pick(e)}/>}
                 </div>
               ))}
               {!profile.shot && activity}
@@ -461,4 +635,19 @@ function Shelf({ user, logout }: { user: Account; logout: () => void }) {
       )}
     </>
   )
+}
+
+function ReviewDetails({entry:e,busy,play}:{entry:Entry;busy:boolean;play:()=>void}) {
+  const clips=points(e.rallies,e.changes), draft=draftOf(e)
+  return <article className="my-card my-details">
+    <div className="my-line"><h2>{t('Review details')}</h2><button className="my-primary" disabled={busy} onClick={play}>{t('Reselect original to play')}</button></div>
+    <p>{t('This device has no video copy. Your review is available below.')}</p>
+    {draft && <p>{t('Draft')} · {clock(draft.at)} — {draft.text}</p>}
+    <b>{t('Bookmarks')} · {e.markers?.length ?? 0}</b>
+    <div className="my-chips">{e.markers?.map(m=><span key={m.id}>{clock(m.at)}.{String(Math.floor(m.at*1000)%1000).padStart(3,'0')}</span>)}</div>
+    <b>{t('Review notes')} · {e.notes.length}</b>
+    {e.notes.map(n=><p key={n.id}>{clock(n.at)} — {n.text}</p>)}
+    <b>{clips.length} {t('candidate clips')}</b>
+    <div className="my-chips">{clips.map((r,i)=><span key={r.id}>#{i+1} · {clock(r.start)}–{clock(r.end)} {r.winner ?? ''}</span>)}</div>
+  </article>
 }

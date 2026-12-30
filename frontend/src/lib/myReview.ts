@@ -1,10 +1,21 @@
 import type { Rally } from "./localVision"
 
 export type Note = { id: string; at: number; text: string; partner?: boolean }
-export type Point = Rally & { winner?: "A" | "B" }
-export type Change = { point: Point; hide?: string }
+export type Marker = { id: string; at: number; kind: 'bookmark'; source: 'manual'|'imported' }
+export type Point = Rally & {
+  winner?: "A" | "B"
+  shotLabels?: Record<string, string>
+  manualShots?: number[]
+  hideOnly?: boolean
+  switchEnds?: boolean
+}
+export type Change = { point: Point; hide?: string; extra?: Point }
 export type Entry = {
   owner: string
+  archive?: string
+  markers?: Marker[]
+  removedMarkers?: string[]
+  analysis?: { version:string; elapsedMs:number; through:number; proposals:Rally[] }
   key: string
   title: string
   date: number
@@ -15,16 +26,21 @@ export type Entry = {
   rallies: Rally[]
   played: boolean
   saved: boolean
+  scanComplete?: boolean
+  scanRange?: { start: number; end: number }
+  service?: { doubles: boolean; first: "A" | "B"; server: 1 | 2; receiver: 1 | 2 }
+  revision?: string
 }
 
 // Reapply the user's edit stack to the immutable stream, including after reload.
 export function points(raw: Rally[], changes: Change[]): Point[] {
   const byId = new Map<string, Point>(raw.map((r) => [r.id, r]))
-  for (const { point, hide } of changes) {
+  for (const { point, hide, extra } of changes) {
     if (hide) byId.delete(hide)
     byId.set(point.id, point)
+    if (extra) byId.set(extra.id, extra)
   }
-  return [...byId.values()].sort((a, b) => a.start - b.start)
+  return [...byId.values()].filter((p) => !p.hideOnly).sort((a, b) => a.start - b.start)
 }
 
 export function score(list: Point[], at: number) {
@@ -53,6 +69,7 @@ export async function recordingKey(file: Blob, signal: AbortSignal) {
     hashes.set(new Uint8Array(digest), 32 * (i / block))
   }
   const id = await crypto.subtle.digest("SHA-256", hashes)
+  signal.throwIfAborted()
   return Array.from(new Uint8Array(id), (b) => b.toString(16).padStart(2, "0")).join("")
 }
 
@@ -92,42 +109,118 @@ export function importNotes(entry: Entry, json: string) {
 }
 
 // Metadata and opt-in video copies are kept separate: a seek never rewrites the file.
+let opened: IDBDatabase | undefined
 const database = () =>
   new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("ob-private-reviews", 1)
-    request.onupgradeneeded = () => {
+    // Old pages open v1 explicitly and write without a revision check. Fence
+    // them out after migration, without copying/deleting any existing stores.
+    const request = indexedDB.open("ob-private-reviews", 2)
+    let blocked = false
+    request.onblocked = () => { blocked = true; reject(new Error('Close older review tabs')) }
+    request.onupgradeneeded = (event) => {
+      if (blocked) { request.transaction?.abort(); return }
+      if (event.oldVersion > 0) return
       const db = request.result
       db.createObjectStore("entries", { keyPath: ["owner", "key"] }).createIndex("owner", "owner")
       db.createObjectStore("files")
     }
-    request.onsuccess = () => resolve(request.result)
+    request.onsuccess = () => {
+      if (blocked) { request.result.close(); return }
+      const db = request.result
+      if (opened) { db.close(); resolve(opened); return }
+      const reset = () => { if (opened === db) opened = undefined; db.close() }
+      db.onversionchange = reset
+      db.onclose = reset
+      opened = db
+      resolve(db)
+    }
     request.onerror = () => reject(request.error)
   })
 
-async function transact<T>(write: boolean, run: (tx: IDBTransaction) => IDBRequest<T>) {
-  const db = await database()
-  try {
-    return await new Promise<T>((resolve, reject) => {
+async function transact<T>(write: boolean, run: (tx: IDBTransaction) => IDBRequest<T>, signal?: AbortSignal) {
+  signal?.throwIfAborted()
+  // Start the write in the same event as Save rather than after another
+  // open request. A tab may be closed as soon as it renders the saved item.
+  const db = opened ?? await database()
+  signal?.throwIfAborted()
+  return new Promise<T>((resolve, reject) => {
       const tx = db.transaction(["entries", "files"], write ? "readwrite" : "readonly")
-      tx.onabort = () => reject(tx.error)
-      const req = run(tx)
-      tx.oncomplete = () => resolve(req.result)
+      function abort() {
+        // The commit may already have finished, with `complete` still queued.
+        try { tx.abort() } catch { /* inactive */ }
+      }
+      signal?.addEventListener("abort", abort, { once: true })
+      tx.onabort = () => {
+        signal?.removeEventListener("abort", abort)
+        reject(signal?.reason ?? tx.error ?? new Error("Review transaction aborted"))
+      }
+      try {
+        const req = run(tx)
+        tx.oncomplete = () => {
+          signal?.removeEventListener("abort", abort)
+          resolve(req.result)
+        }
+      } catch (error) {
+        abort()
+        reject(error)
+      }
     })
-  } finally {
-    db.close()
-  }
 }
-export const library = (owner: string): Promise<Entry[]> =>
-  transact(false, (tx) => tx.objectStore("entries").index("owner").getAll(owner))
+// An empty revision identifies an existing v1 row; undefined means a new recording.
+// No eager rewrite of old reviews (and their large blobs) is needed.
+export async function library(owner: string): Promise<Entry[]> {
+  const rows: Entry[] = await transact(false, (tx) => tx.objectStore("entries").index("owner").getAll(owner))
+  return rows.map((row) => ({ ...row, revision: row.revision ?? "" }))
+}
 export const localFile = (e: Entry): Promise<Blob | undefined> =>
   transact(false, (tx) => tx.objectStore("files").get([e.owner, e.key]))
-export const persist = (e: Entry, file?: Blob) =>
-  transact(true, (tx) => {
-    if (file) tx.objectStore("files").put(file, [e.owner, e.key])
-    return tx.objectStore("entries").put(e)
-  })
-export const remove = (e: Entry) =>
-  transact(true, (tx) => {
-    tx.objectStore("files").delete([e.owner, e.key])
-    return tx.objectStore("entries").delete([e.owner, e.key])
-  })
+export class ReviewConflict extends Error {}
+
+// Compare and replace in *one* IndexedDB write transaction. Even if tab events are
+// unavailable, an old player cannot resurrect a deletion or edit a new incarnation.
+export async function persist(e: Entry, file?: Blob, signal?: AbortSignal): Promise<Entry> {
+  const next = { ...e, revision: crypto.randomUUID() }
+  const id = [e.owner, e.key]
+  let failure: unknown
+  await transact(true, (tx) => {
+    const entries = tx.objectStore("entries")
+    const read = entries.get(id)
+    read.onsuccess = () => {
+      const current: Entry | undefined = read.result
+      if ((current ? current.revision ?? "" : undefined) !== e.revision) {
+        failure = new ReviewConflict()
+        return
+      }
+      try {
+        const files = tx.objectStore("files")
+        if (file) files.put(file, id)
+        else if (!next.saved && current?.saved) files.delete(id)
+        entries.put(next)
+      } catch (error) {
+        // A synchronous clone/quota failure must also roll back a staged blob.
+        failure = error
+        tx.abort()
+      }
+    }
+    return read
+  }, signal).catch((error) => { throw failure ?? error })
+  if (failure) throw failure
+  return next
+}
+export async function remove(e: Entry, signal?: AbortSignal) {
+  const id = [e.owner, e.key]
+  let matched = false
+  await transact(true, (tx) => {
+    const store = tx.objectStore('entries')
+    const req = store.get(id)
+    req.onsuccess = () => {
+      const row: Entry | undefined = req.result
+      if (!row || row.archive !== e.archive || (row.revision ?? '') !== e.revision) return
+      tx.objectStore('files').delete(id)
+      store.delete(id)
+      matched = true
+    }
+    return req
+  }, signal)
+  if (!matched) throw new ReviewConflict()
+}

@@ -1,67 +1,15 @@
 // Local, stationary-camera estimates. No models, audio, uploads or decoded frame archive.
-export type Rally = { id: string; start: number; end: number; peak: number; intensity?: number }
+import { candidates, difference, type Rally } from './visionMotion.ts'
+export type { Rally } from './visionMotion.ts'
 export type Layer = 'court' | 'boxes' | 'mask' | 'pose' | 'shuttle'
 export type Scan = { through: number; rallies: Rally[]; available: Layer[]; done: boolean }
+export type ScanRange = { start: number; end: number }
 
-type Point = [number, number]
 type Rect = [number, number, number, number]
-type Frame = { court: Rect[]; boxes: Rect[]; mask?: Uint16Array; trail?: Point[] }
-type Film = { frames: Frame[]; w: number; h: number; dt: number; duration: number }
+type Frame = { court: Rect[]; boxes: Rect[]; mask?: Uint16Array }
+type Film = ScanRange & { frames: Frame[]; w: number; h: number; dt: number }
 let current: Film | undefined
-
-// Peak is a timestamp. Intensity measures sustained changed area, not confidence.
-function candidates(dt: number) {
-  const finished: Rally[] = []
-  const history: number[] = []
-  const recent: { area: number; long: number }[] = []
-  let live: Rally | undefined
-  let last = 0, support = 0, stableSince = 0
-  let settling = false
-  function snapshot(t: number) {
-    return live && support >= 0.95 && last - live.start >= 1
-      ? { ...live, end: Math.min(t, last + 1.5) } : undefined
-  }
-  function close(t: number) {
-    const rally = snapshot(t)
-    if (rally) finished.push(rally)
-    live = undefined
-    support = 0
-  }
-  return {
-    feed(t: number, area: number | null, longer: number) {
-      if (area === null) {
-        close(t)
-        recent.length = 0
-        settling = t > 0
-        stableSince = t
-        return
-      }
-      history.push(area)
-      if (history.length > 45 / dt) history.shift()
-      recent.push({ area, long: longer })
-      if (recent.length > Math.max(2, Math.round(1 / dt))) recent.shift()
-      if (recent.length < 2) return
-      const baseline = [...history].sort((a, b) => a - b)[Math.floor(history.length * 0.2)]
-      const amount = recent.reduce((n, r) => n + r.area, 0) / recent.length
-      const pace = amount / Math.max(0.0001, recent.reduce((n, r) => n + r.long, 0) / recent.length)
-      // After a large camera shift require a settled interval before treating
-      // movement as play. Typical non-play movement sets the local noise floor.
-      if (amount < Math.min(0.04, baseline * 1.05) || amount < 0.0007 || t - stableSince > 8) settling = false
-      const quiet = amount < 0.0007 || amount < baseline || pace < 0.59
-      const active = !quiet && (pace > 0.74 || (pace > 0.66 && amount > baseline * 1.8) || baseline < amount * 0.2)
-      if (live && t - last > (amount < 0.0007 ? 1.6 : 3.5)) close(t)
-      if (settling || t - stableSince < 1 || !active) return
-      live ??= { id: `r${finished.length + 1}`, start: Math.max(finished.at(-1)?.end ?? 0, t - (baseline < 0.0007 ? 1 : 2.3)), end: t, peak: t }
-      if (amount > (live.intensity ?? 0)) { live.peak = t; live.intensity = amount }
-      last = t
-      support += dt
-    },
-    at(t: number, done: boolean) {
-      const active = done ? snapshot(t) : undefined
-      return active ? [...finished, active] : [...finished]
-    },
-  }
-}
+let generation = 0
 
 // Sweep narrow bright ridges, keeping only long, well-supported runs. Require
 // both cross-court markings and a transverse line, not an inferred court template.
@@ -71,15 +19,30 @@ function markings(gray: Uint8Array, w: number, h: number): Rect[] {
     const hits: { line: Rect; score: number; middle: number }[] = []
     const ridge = new Uint8Array(gray.length)
     const offset = horizontal ? w * 4 : 4
+    const points: number[] = []
     for (let y = Math.ceil(h * 0.4); y < h - 4; y++) {
       for (let x = 4; x < w - 4; x++) {
         const i = y * w + x
-        if (gray[i] > 120 && gray[i] - Math.max(gray[i - offset], gray[i + offset]) > 21) ridge[i] = 1
+        if (gray[i] > 120 && gray[i] - Math.max(gray[i - offset], gray[i + offset]) > 21) {
+          ridge[i] = 1
+          points.push(i)
+        }
       }
     }
+    // Vote only from actual ridges, then verify contiguous support. A dark
+    // frame needs no sweep, and dense textures aren't reliable court evidence.
+    if (points.length < length * 0.18 || points.length > gray.length * 0.12) return []
+    const votes = new Uint16Array(width)
     const range = horizontal ? 0.6 : 1.2
     for (let slope = -range; slope <= range; slope += 4 / length) {
-      for (let middle = 0; middle < width; middle++) {
+      votes.fill(0)
+      for (const i of points) {
+        const x = i % w, y = Math.floor(i / w)
+        const m = Math.round((horizontal ? y : x) - slope * ((horizontal ? x : y) - length / 2))
+        if (m >= 0 && m < width) votes[m]++
+      }
+      for (let middle = 1; middle < width - 1; middle++) {
+        if (votes[middle - 1] + votes[middle] + votes[middle + 1] < length * 0.17) continue
         let count = 0, start = 0, end = -10
         const at = (j: number) => Math.round(middle + slope * (j - length / 2))
         for (let j = 0; j < length; j++) {
@@ -155,74 +118,93 @@ function people(cells: Uint8Array, w: number, h: number) {
     }
   }
   if (boxes.length > 6) return { boxes: [] }
-  return { boxes, mask: runs.length && runs.length <= 512 ? new Uint16Array(runs) : undefined }
+  return { boxes, mask: runs.length && runs.length <= 256 ? new Uint16Array(runs) : undefined }
 }
 
-// Only show an unambiguous flight segment through three isolated moving highlights.
-function flight(a: Point[], b: Point[], c: Point[], size: number) {
-  let result: Point[] | undefined
-  for (const p of a) for (const q of b) for (const r of c) {
-    const dx = q[0] - p[0], dy = q[1] - p[1]
-    const speed = Math.hypot(dx, dy)
-    if (speed < size * 0.025 || speed > size * 0.38) continue
-    if (Math.hypot(r[0] - q[0] - dx, r[1] - q[1] - dy) > speed * 0.42) continue
-    if (result) return undefined
-    result = [p, q, r]
-  }
-  return result
-}
-
-function detector(w: number, h: number, dt: number) {
+// At scan rates, three moving highlights cannot establish identity or flight.
+// Do not enable shuttle/pose layers or infer speed from uncalibrated motion.
+function detector(w: number, h: number, dt: number, start: number) {
   const history: Uint8Array[] = []
-  let court: Rect[] = [], nextCourt = 0
-  let first: Point[] = [], second: Point[] = []
-  const rallies = candidates(dt)
+  let court: Rect[] = [], nextCourt = start
+  const rallies = candidates(dt, start)
   const available = new Set<Layer>()
+  const cells = new Uint8Array(w * h / 4)
+  const tiles = new Uint16Array(16)
+  const x0 = Math.ceil(w * 0.04) * 2, y0 = Math.ceil(h * 0.05) * 2
+  const x1 = w - x0, y1 = h - Math.ceil(h * 0.03) * 2
+  const size = (x1 - x0) * (y1 - y0)
+  const left = Math.ceil(w * .08), right = Math.ceil(w * .92)
+  const top = Math.ceil(h * .1), bottom = Math.ceil(h * .94)
+  const field = (right-left)*(bottom-top)
   function sample(data: Uint8ClampedArray, t: number): Frame {
     const gray = new Uint8Array(w * h)
     for (let i = 0; i < gray.length; i++) {
       const j = i * 4
       gray[i] = (data[j] * 77 + data[j + 1] * 150 + data[j + 2] * 29) >> 8
     }
-    const prev = history.at(-1), older = history.at(-3), oldest = history[0]
-    const cells = new Uint8Array(w * h / 4)
-    const dots: Point[] = []
-    let count = 0, changed = 0, longer = 0, floor = 0
+    const prev = history.at(-1), older = history[0]
+    let changed = 0, strong = 0, longer = 0
+    tiles.fill(0)
+    cells.fill(0)
     if (prev) {
-      for (let y = Math.ceil(h * 0.1); y < h * 0.94; y++) {
-        for (let x = Math.ceil(w * 0.08); x < w * 0.92; x++) {
-          const i = y * w + x, v = gray[i]
-          count++
-          const moving = Math.abs(v - prev[i]) > 22
-          if (moving) { changed++; if (y > h * 0.84) floor++ }
-          if (older && Math.abs(v - older[i]) > 22) longer++
-          if (older && Number(moving) + Number(Math.abs(v - older[i]) > 25) + Number(Math.abs(v - oldest[i]) > 25) >= 2) {
-            cells[(y >> 1) * (w / 2) + (x >> 1)]++
+      const a = difference(gray, prev), b = difference(gray, older)
+      // Keep the same field of view at the edges for portrait and landscape.
+      // Ignore tiny exposure shifts when computing the strong-motion ratio.
+      const offsetA = Math.abs(a.offset) > 3 ? a.offset : 0
+      const offsetB = Math.abs(b.offset) > 3 ? b.offset : 0
+      const limitA = Math.max(22, a.threshold), limitB = Math.max(22, b.threshold)
+      for (let y=top; y<bottom; y++) {
+        for (let i=y*w+left; i<y*w+right; i++) {
+          if (Math.abs(gray[i]-prev[i]-offsetA)>limitA) strong++
+          if (Math.abs(gray[i]-older[i]-offsetB)>limitB) longer++
+        }
+      }
+      // Require at least two changed pixels per cell. Compare motion at
+      // short/long lags, and only mask foreground supported by both.
+      for (let y = y0; y < y1; y += 2) {
+        const row = Math.floor((y - y0) * 4 / (y1 - y0)) * 4
+        for (let x = x0; x < x1; x += 2) {
+          let near = 0, both = 0
+          const i = y * w + x
+          for (let k = 0; k < 4; k++) {
+            const p = i + (k & 1) + (k >> 1) * w
+            const short = Math.abs(gray[p] - prev[p] - a.offset) > a.threshold
+            const long = Math.abs(gray[p] - older[p] - b.offset) > b.threshold
+            if (short) near++
+            if (short && long) both++
           }
-          if (dt > 0.25 || dots.length > 8 || v < 180 || v - prev[i] < 55 || x < 5 || y < 5 || x + 5 >= w || y + 5 >= h) continue
-          if (v <= gray[i - 1] || v < gray[i + 1] || v <= gray[i - w] || v < gray[i + w]) continue
-          const ring = [4, -4, 4 * w, -4 * w, 3 * w + 3, 3 * w - 3, -3 * w + 3, -3 * w - 3]
-          if (ring.every(d => v - gray[i + d] > 48 && Math.abs(gray[i + d] - prev[i + d]) < 25)) dots.push([x, y])
+          if (near >= 2) {
+            changed += near
+            tiles[row + Math.floor((x - x0) * 4 / (x1 - x0))] += near
+          }
+          if (both >= 2 && history.length >= 3) cells[(y * w >> 2) + (x >> 1)] = 1
         }
       }
     }
-    const cut = !prev || changed > count * 0.14 || floor > count * 0.018
-    if (cut) { history.length = 0; first = second = []; court = []; nextCourt = t }
-    if (t >= nextCourt && (!cut || !prev)) { court = markings(gray, w, h); nextCourt = t + 3 }
+    // Diffuse activity across the field is more likely a shake, pan or cut.
+    const diffuse = tiles.filter(n => n > size / 16 * 0.025).length >= 13
+    // A nearby lunge can fill the foreground. Only break the timeline for
+    // strong, widespread change; keep the stricter mask for drawing boxes.
+    const cut = !prev || strong > field * 0.22 || diffuse
+    if (cut) {
+      history.length = 0
+      court = []
+      rallies.feed(t, null)
+    } else {
+      const area = strong / field
+      const burst = (Math.max(...tiles) + changed * 0.35) / size
+      rallies.feed(t, { t, area, longer: history.length < 3 ? area * 1.5 : longer / field, burst })
+    }
+    if (t >= nextCourt && (!cut || !prev)) {
+      court = markings(gray, w, h)
+      nextCourt = t + (court.length ? 20 : 8)
+    }
     history.push(gray)
-    if (history.length > 6) history.shift()
-    // A lunge near the lens can invalidate masks without ending the rally.
-    rallies.feed(t, !prev || changed > count * 0.22 ? null : changed / count, older ? longer / count : changed / count * 1.5)
-    for (let i = 0; i < cells.length; i++) cells[i] = cells[i] >= 2 ? 1 : 0
-    const frame: Frame = cut ? { court, boxes: [] } : { court, ...people(cells, w / 2, h / 2) }
-    const points = cut || dots.length > 8 ? [] : dots.filter(([x, y]) => !frame.boxes.some(([l, top, width, height]) =>
-      x >= l - 6 && x <= l + width + 6 && y >= top - 6 && y <= top + height + 6))
-    frame.trail = flight(first, second, points, Math.max(w, h))
-    first = second; second = points
+    if (history.length > 3) history.shift()
+    const frame: Frame = cut || !changed ? { court, boxes: [] } : { court, ...people(cells, w / 2, h / 2) }
     if (court.length) available.add('court')
     if (frame.boxes.length) available.add('boxes')
     if (frame.mask) available.add('mask')
-    if (frame.trail) available.add('shuttle')
     return frame
   }
   return { sample, available, rallies }
@@ -250,17 +232,31 @@ function waitFor(video: HTMLVideoElement, event: string, signal: AbortSignal, st
   })
 }
 
-export async function analyze(url: string, signal: AbortSignal, onProgress: (s: Scan) => void): Promise<void> {
-  current = undefined
+// Scan a local blob or an optional interval. Progress, rallies, overlays and
+// shot cues always use the original absolute timeline. Only closed clips are
+// published, so edits made while the rest of the video scans remain stable.
+export async function analyze(
+  url: string, signal: AbortSignal, onProgress: (s: Scan) => void, range?: ScanRange,
+): Promise<void> {
+  signal.throwIfAborted()
   if (!url.startsWith('blob:')) throw new Error('Expected a local video blob')
+  const run = ++generation
+  current = undefined
   const video = document.createElement('video')
   video.muted = video.playsInline = true
   video.preload = 'auto'
+  const check = () => {
+    signal.throwIfAborted()
+    if (run !== generation) throw new DOMException('Scan superseded', 'AbortError')
+  }
   try {
     await waitFor(video, 'loadedmetadata', signal, () => { video.src = url })
-    signal.throwIfAborted()
+    check()
     const { duration, videoWidth, videoHeight } = video
     if (!Number.isFinite(duration) || duration <= 0 || !videoWidth || !videoHeight) throw new Error('Invalid video metadata')
+    const start = range ? Math.max(0, range.start) : 0
+    const end = range ? Math.min(duration, range.end) : duration
+    if (!(end > start)) throw new Error('Empty scan range')
     const scale = 320 / Math.max(videoWidth, videoHeight)
     const w = Math.max(16, 2 * Math.round(videoWidth * scale / 2))
     const h = Math.max(16, 2 * Math.round(videoHeight * scale / 2))
@@ -268,26 +264,39 @@ export async function analyze(url: string, signal: AbortSignal, onProgress: (s: 
     canvas.width = w; canvas.height = h
     const ctx = canvas.getContext('2d', { willReadFrequently: true })
     if (!ctx) throw new Error('Canvas is unavailable')
-    // Limit retained sparse overlays to 18k observations, <= 1 KiB mask each.
-    const dt = Math.max(duration <= 300 ? 0.2 : 1 / 3, duration / 18000)
-    const film: Film = { frames: [], w, h, dt, duration }
+    // One asynchronous seek at a time yields to input/abort between samples.
+    // At most 24k sparse observations (512 B mask each) and three reference frames.
+    const span = end - start
+    const rate = span <= 180 ? 5 : 3
+    const count = Math.min(24000, Math.ceil(span * rate))
+    const dt = Math.max(1 / rate, span / count)
+    const film: Film = { frames: [], w, h, dt, start, end }
     current = film
-    const { sample, rallies, available } = detector(w, h, dt)
-    let next = 0
-    for (let i = 0; i * dt < duration; i++) {
-      const t = i * dt
-      await waitFor(video, 'seeked', signal, () => { video.currentTime = t })
-      signal.throwIfAborted()
-      if (current !== film) return
+    const { sample, rallies, available } = detector(w, h, dt, start)
+    let next = 0, published = 0
+    for (let i = 0; i < count; i++) {
+      const t = start + i * dt
+      if (t !== video.currentTime || video.readyState < 2) {
+        await waitFor(video, 'seeked', signal, () => { video.currentTime = t })
+      }
+      check()
+      if (video.error || video.readyState < 2 || Math.abs(video.currentTime - t) > 0.12) {
+        throw new Error('Unable to read the requested frame')
+      }
       ctx.drawImage(video, 0, 0, w, h)
       film.frames.push(sample(ctx.getImageData(0, 0, w, h).data, t))
-      const done = (i + 1) * dt >= duration
-      if (t >= next || done) {
-        const through = done ? duration : t
-        onProgress({ through, rallies: rallies.at(through, done), available: [...available], done })
-        next = t + 0.5
+      const done = i === count - 1
+      if (done) rallies.close(end)
+      const now = performance.now()
+      if (done || now >= next || published !== rallies.finished.length) {
+        onProgress({ through: done ? end : t, rallies: [...rallies.finished], available: [...available], done })
+        published = rallies.finished.length
+        next = now + 150
       }
     }
+  } catch (error) {
+    if (run === generation) current = undefined
+    throw error
   } finally {
     video.removeAttribute('src')
     video.load()
@@ -298,10 +307,11 @@ export function drawOverlay(canvas: HTMLCanvasElement, time: number, layers: Lay
   const ctx = canvas.getContext('2d')
   if (!ctx) return
   ctx.clearRect(0, 0, canvas.width, canvas.height)
-  if (!current || time < 0 || time > current.duration || !layers.length) return
-  const { frames, w, h, dt, duration } = current
-  const frame = frames[Math.min(Math.round(time / dt), Math.ceil(duration / dt) - 1)]
-  if (!frame) return
+  if (!current || time < current.start || time > current.end || !layers.length) return
+  const { frames, w, h, dt, start } = current
+  const index = Math.round((time - start) / dt)
+  const frame = frames[index]
+  if (!frame || Math.abs(time - start - index * dt) > 0.2) return
   ctx.save()
   ctx.scale(canvas.width / w, canvas.height / h)
   ctx.lineWidth = 1
@@ -321,11 +331,6 @@ export function drawOverlay(canvas: HTMLCanvasElement, time: number, layers: Lay
   if (layers.includes('boxes')) {
     ctx.strokeStyle = '#47ffb6'
     for (const box of frame.boxes) ctx.strokeRect(...box)
-  }
-  if (layers.includes('shuttle') && frame.trail) {
-    ctx.strokeStyle = '#ffeb4c'
-    ctx.beginPath(); ctx.moveTo(...frame.trail[0]); ctx.lineTo(...frame.trail[1]); ctx.lineTo(...frame.trail[2]); ctx.stroke()
-    ctx.beginPath(); ctx.arc(...frame.trail[2], 3, 0, 2 * Math.PI); ctx.stroke()
   }
   ctx.restore()
 }
