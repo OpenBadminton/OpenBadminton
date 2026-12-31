@@ -81,8 +81,6 @@ function useCourtScroll() {
       const line = (145 + 1435 * down) / 1836
       const beam = phase === 2 ? (1580 - 1435 * up) / 1836 : line
       const css = (name: string, value: number) => panel.style.setProperty(`--${name}`, String(value))
-      // The footer pushes the sticky stage under the masthead at the end.
-      panel.style.setProperty("--covered", `${Math.max(0, scrollY - total)}px`)
       css("down", down); css("up", up)
       css("wipe", reduced.matches ? +(down > .45) : line)
       css("beam", reduced.matches ? 0 : ease(sweep, 0, .095) * (1 - ease(sweep, .9, 1)))

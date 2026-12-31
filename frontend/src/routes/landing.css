@@ -2,12 +2,23 @@
   --masthead: #082b25;
   background: var(--masthead);
 }
-body:has(.landing) { background: var(--masthead); }
-body:has(.landing) .site-header > div { border-bottom: 0; }
-.landing {
+body:has(.landing) {
+  background: var(--masthead);
   --head: 88px;
   --nav: 0px;
   --view: max(245px, 100svh - var(--head) - var(--nav));
+}
+body:has(.landing) .site-header > div { border-bottom: 0; }
+/* Keep the fade on the sticky header, even between scroll and animation frames. */
+body:has(.landing) .site-header::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: calc(var(--view) * .14);
+  pointer-events: none;
+  background: linear-gradient(to bottom, var(--masthead), transparent);
+}
+.landing {
   --edge: 6.8vw;
   --ring: var(--lime);
   background: var(--masthead);
@@ -26,9 +37,9 @@ body:has(.landing) .site-header > div { border-bottom: 0; }
 .landing-stage::after {
   content: "";
   position: absolute;
-  inset: var(--covered, 0px) 0 0;
+  inset: 73% 0 0;
   pointer-events: none;
-  background: linear-gradient(to bottom, var(--masthead), transparent 14%, transparent 73%, var(--masthead));
+  background: linear-gradient(to bottom, transparent, var(--masthead));
 }
 .landing button, .landing a { cursor: pointer; }
 .landing button:hover, .landing a:hover { text-decoration: underline; text-underline-offset: 4px; }
@@ -109,15 +120,18 @@ body:has(.landing) .site-header > div { border-bottom: 0; }
   .landing-actions > * { gap: 6px; }
 }
 @media (max-width: 767px) {
-  .landing { --head: 64px; --nav: calc(60px + env(safe-area-inset-bottom)); }
+  body:has(.landing) { --head: 64px; --nav: calc(60px + env(safe-area-inset-bottom)); }
   .landing-footer > div { scroll-margin-bottom: calc(60px + env(safe-area-inset-bottom)); }
   .landing-footer > div > :is(a,button) { scroll-margin-bottom: calc(72px + env(safe-area-inset-bottom)); }
 }
 @media (max-aspect-ratio: 6/5), (max-width: 650px) and (orientation: portrait) {
   .landing { --edge: 6vw; }
+  /* Clip the photo without creating a scroll container for its sticky top. */
+  .landing-stage { overflow: clip; }
   .landing-frame {
     --width: max(200px, min(112vw, var(--view) * .68, (var(--view) - 215px) * 1.12));
-    top: var(--covered, 0px); right: 50%; transform: translateX(50%);
+    position: sticky; top: var(--head); right: auto; transform: none;
+    margin-inline: calc((100% - var(--width)) / 2);
     mask-image: linear-gradient(to bottom, transparent, black 9%, black 81%, transparent), linear-gradient(90deg, transparent, black 10%, black 90%, transparent);
     mask-composite: intersect;
   }
