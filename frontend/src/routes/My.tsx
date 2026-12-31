@@ -7,11 +7,15 @@ import { usePageTitle } from "@/lib/format"
 import { clock, library, localFile, persist, recordingKey, remove, ReviewConflict, type Entry } from "@/lib/myReview"
 import { account, identity, listen, notify, videoDuration, type Session } from "@/lib/librarySession"
 import { loadProfile, ownShots, resolveShot, saveProfile, type Profile } from "@/lib/featured"
+import { lazy, Suspense } from 'react'
+import { annotationLocale } from '@/lib/annotationApi'
 import CourtReview from "./CourtReview"
 import "./my.css"
 import Featured, { Rename } from "./Featured"
 import { points } from '@/lib/myReview'
 import { draftOf,storeDraft } from '@/lib/reviewDraft'
+
+const AnnotationPage = lazy(() => import('./AnnotationPage'))
 
 function Login({ enter }: { enter: () => void }) {
   const [email, setEmail] = useState("")
@@ -105,6 +109,7 @@ function Login({ enter }: { enter: () => void }) {
 }
 
 export default function My() {
+  const {tab} = useParams()
   const [session, setSession] = useState<Session | null>()
   const [error, setError] = useState("")
   const current = useRef<Session | null>(null)
@@ -194,7 +199,9 @@ export default function My() {
         "…"
       ) : session ? (
         <div ref={privateView}>
-          <Shelf key={session.user.id} session={session} verify={() => verify(session)} logout={logout} />
+          {tab === 'annotate' ? <Suspense fallback="…">
+            <AnnotationPage key={session.user.id} session={session} verify={() => verify(session)} logout={logout} />
+          </Suspense> : <Shelf key={session.user.id} session={session} verify={() => verify(session)} logout={logout} />}
         </div>
       ) : (
         <Login enter={check} />
@@ -577,6 +584,9 @@ function Shelf({ session, verify, logout }: { session: Session; verify: () => Pr
           ) : (
             <button className="my-signout" onClick={logout}>{t("Sign out")}</button>
           )}
+          <Link className="my-card my-line" to="/my/annotate">
+            <b>{annotationLocale()==='zh-Hans' ? '协作标注 · 原片留在本机，标注保存到账号' : 'Annotate video · Local original, annotations saved to your account'}</b><ArrowRight size={18}/>
+          </Link>
           <section className={entries.length ? "my-upload" : "my-upload my-first my-card"}>
             <div>
               <h2>{entries.length ? t("My recordings") : t("Analyze your game")}</h2>

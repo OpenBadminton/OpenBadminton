@@ -51,10 +51,11 @@ type accountService struct {
 	cooldown                  time.Duration
 	perEmail, perIP, verifies int
 
-	mu        sync.Mutex
-	codes     map[string]accountChallenge
-	sessions  *webSessions
-	nextSweep time.Time
+	mu          sync.Mutex
+	codes       map[string]accountChallenge
+	sessions    *webSessions
+	annotations *annotationStore
+	nextSweep   time.Time
 }
 
 func newAccountService() *accountService {
@@ -132,6 +133,11 @@ func NewAccountHandler(addr string) (http.Handler, error) {
 		if err != nil {
 			return nil, errors.New("cannot open or verify OB_ACCOUNT_SESSION_DB")
 		}
+		s.annotations, err = OpenAnnotationStoreFromEnv()
+		if err != nil {
+			s.sessions.db.Close()
+			return nil, errors.New("cannot open or verify OB_ACCOUNT_ANNOTATION_DB")
+		}
 		return s, nil
 	default:
 		return nil, errors.New("unsupported OB_ACCOUNT_MODE")
@@ -185,6 +191,9 @@ func (s *accountService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	want := http.MethodPost
 	switch path {
+	case "/api/account/annotations":
+		s.serveAnnotations(w, r)
+		return
 	case "/api/account/me":
 		want = http.MethodGet
 	case "/api/account/code", "/api/account/login", "/api/account/logout":

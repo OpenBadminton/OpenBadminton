@@ -1,0 +1,4 @@
+.suggestion-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:1rem;overflow-wrap:anywhere}
+.suggestion-grid>div{min-width:0}.suggestion-grid h3 {font-weight:650;margin-bottom:.6rem}
+.suggestion-grid p,.suggestion-grid details{margin:.5rem 0;font-size:.9rem}.suggestion-grid code{white-space:pre-wrap;user-select:all;word-break:break-all}
+.suggestion-grid textarea{display:block;width:100%;margin:.6rem 0;border:1px solid #637974;border-radius:.5rem;padding:.65rem}.suggestion-grid>p{grid-column:1/-1}
