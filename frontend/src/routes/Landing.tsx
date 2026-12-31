@@ -1,13 +1,10 @@
 import { useLayoutEffect, useRef, useState } from "react"
-import { ArrowDown, ArrowRight, ArrowUp, X } from "lucide-react"
+import { ArrowDown, ArrowRight } from "lucide-react"
 import { Link } from "react-router"
 import { currentLocale } from "@/lib/messages"
 import { usePageTitle } from "@/lib/format"
 import doubles from "@/assets/paris/doubles.webp"
 import "./landing.css"
-
-const original = "https://commons.wikimedia.org/wiki/File:Épreuve_Badminton_Jeux_Olympiques_2024_Arena_Porte_Chapelle_-_Paris_XVIII_(FR75)_-_2024-07-28_-_54.jpg"
-const license = "https://creativecommons.org/licenses/by-sa/4.0/"
 
 // Measured on the same Paris photograph, in a 2000 × 1836 coordinate system.
 const corners = [[240, 500], [1174, 438], [1758, 1397], [518, 1506]]
@@ -23,7 +20,6 @@ function Court({ zh }: { zh: boolean }) {
   return <div className="landing-frame">
     <img src={doubles} width={1920} height={1763} fetchPriority="high" draggable={false}
       alt={zh ? "2024 巴黎奥运会羽毛球女双，四名球员在场上对打" : "Four players in a women’s doubles rally at the Paris 2024 Olympics"} />
-    <div className="landing-shade" />
     <svg viewBox="0 0 2000 1836" preserveAspectRatio="none" aria-hidden="true">
       <defs>
         <clipPath id="landing-reveal"><rect width="2000" height="1836" /></clipPath>
@@ -85,7 +81,8 @@ function useCourtScroll() {
       const line = (145 + 1435 * down) / 1836
       const beam = phase === 2 ? (1580 - 1435 * up) / 1836 : line
       const css = (name: string, value: number) => panel.style.setProperty(`--${name}`, String(value))
-      css("page", p)
+      // The footer pushes the sticky stage under the masthead at the end.
+      panel.style.setProperty("--covered", `${Math.max(0, scrollY - total)}px`)
       css("down", down); css("up", up)
       css("wipe", reduced.matches ? +(down > .45) : line)
       css("beam", reduced.matches ? 0 : ease(sweep, 0, .095) * (1 - ease(sweep, .9, 1)))
@@ -125,12 +122,9 @@ export default function Landing() {
   usePageTitle()
   const zh = currentLocale() === "zh-Hans"
   const { root, stage, step, jump } = useCourtScroll()
-  const credits = useRef<HTMLDialogElement>(null)
   const scans = zh ? ["场地标定", "球员识别"] : ["Court lines", "Players"]
-  const cues = zh ? ["向下滚动", "继续扫描", "比赛查询", "回到顶部"] : ["Scroll down", "Scan players", "Match results", "Back to top"]
   return <div ref={root} className="landing" lang={zh ? "zh-Hans" : "en"}>
     <div ref={stage} className="landing-stage" data-step={step}>
-      <div className="landing-meter" />
       <Court zh={zh} />
       <div className="landing-copy">
         <div hidden={step !== 0}>
@@ -153,16 +147,6 @@ export default function Landing() {
           <div className="landing-actions"><Link to="/data">{zh ? "查比赛" : "Find matches"}<ArrowRight aria-hidden /></Link></div>
         </div>
       </div>
-      <div className="landing-controls">
-        <button className="landing-credit" aria-haspopup="dialog" onClick={() => credits.current?.showModal()}>{zh ? "摄影" : "Photo"} · Chabe01</button>
-        <button className="landing-cue" onClick={() => jump((step+1)%4)}>{cues[step]}{step === 3 ? <ArrowUp aria-hidden /> : <ArrowDown aria-hidden />}</button>
-      </div>
     </div>
-    <dialog className="landing-rights" ref={credits} aria-labelledby="landing-attribution">
-      <button aria-label={zh ? "关闭" : "Close"} onClick={() => credits.current?.close()}><X aria-hidden /></button>
-      <h2 id="landing-attribution">{zh ? "摄影与许可" : "Photo and licence"}</h2>
-      <p><a href={original} target="_blank" rel="noopener noreferrer">{zh ? "2024 巴黎奥运会羽毛球女双" : "Women’s doubles at the Paris 2024 Olympics"}</a><br />Chabe01 / Wikimedia Commons</p>
-      <p>{zh ? "原图及经缩放、裁切、压暗、人物分层和人工标注的改编图均采用" : "The original and this resized, cropped, shaded, layered and annotated adaptation are licensed under"} <a href={license} target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>{zh ? "。" : "."}</p>
-    </dialog>
   </div>
 }

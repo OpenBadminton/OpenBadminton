@@ -1,10 +1,6 @@
 import { cn } from "@/lib/utils"
 
-/**
- * The site mark: the logo without its paper tile, so it sits on either theme.
- * The favicon keeps the tile — at 16px in a tab strip the background is what
- * makes the two shapes legible.
- */
+/** The site mark and favicon share the same two paths on a transparent canvas. */
 export function BrandMark({ className }: { className?: string }) {
   return (
     <svg
